@@ -1,0 +1,44 @@
+# Dispatch
+
+私有、专有的车端软件后端，Ren Ji 编写：登记车辆和软件、编排 OTA 活动、代理远程诊断会话（SOVD，ISO 17978）、分发签过名的软件包。Racket 实现，带服务端渲染的 Web 控制台和给 agent 用的 JSON REST API。
+
+它是车端两套栈的配套：`powertrain`（SoC，含 `Ota`、`Connectivity`、`Sovd` 模块）和 `chassis`（MCU，经 `powertrain` 的 `Ucm` 刷写）。软件包由 `machining` 打包并签名，本后端只存储、验签和分发。
+
+**状态：阶段 0（架构和契约）。** 这里还没有任何可用于量产的东西。见 `docs/roadmap.md`。
+
+本仓库为专有软件，版权人 Ren Ji (ren.ji) 保留所有权利，访问本仓库不构成任何许可；见 `LICENSE.txt`。
+
+## 做什么
+
+| 领域 | 内容 |
+| --- | --- |
+| 车队 | 车辆登记（VIN、硬件、当前软件版本、设备证书）、分组和筛选 |
+| 软件 | 从 `machining` 接收软件包、验签、版本和兼容性元数据、存储 |
+| OTA | 活动：目标选择、分批（金丝雀、灰度）、定时下发、进度以车端上报为准、暂停和回滚 |
+| 远程诊断 | 经车端出站通道打开 SOVD 会话、请求代理、会话记录、权限和审计 |
+| 控制台 | 工程师用的 Web 控制台；同样的操作以 REST API 提供给 agent |
+
+## 目录（规划）
+
+| 路径 | 内容 |
+| --- | --- |
+| `dispatch/` | 操作表、领域逻辑、存储、HTTP 适配 |
+| `dispatch/web/` | Web 控制台页面 |
+| `dispatch/api/` | REST API（JSON），与操作表同源 |
+| `test/` | 单元测试和集成测试 |
+| `docs/` | 架构、与车端的契约、路线、agent 约定 |
+
+## 编译与测试（规划）
+
+需要：Racket 9 或更高。
+
+```bash
+raco test dispatch/ test/
+racket dispatch-cli.rkt serve
+```
+
+## 相关仓库
+
+- `powertrain`（私有，C）：SoC 侧的栈，其 `Ota`、`Connectivity`、`Sovd` 模块与本后端通信。
+- `chassis`（私有，C）：MCU 侧的栈，经 `powertrain` 的 `Ucm` 刷写。
+- `machining`（私有，Racket，待建）：打包并签名本后端分发的软件包。
