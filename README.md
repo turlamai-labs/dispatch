@@ -1,0 +1,44 @@
+# Dispatch
+
+Private, proprietary backend for the vehicle software written by Ren Ji: it registers vehicles and software, orchestrates OTA campaigns, proxies remote diagnostics sessions (SOVD, ISO 17978) and distributes signed software packages. Written in Racket with a server-rendered web console and a JSON REST API for agents.
+
+It is the counterpart of the vehicle-side stacks: `powertrain` (SoC, with the `Ota`, `Connectivity` and `Sovd` modules) and `chassis` (MCU, flashed through `powertrain`'s `Ucm`). Packages are built and signed by `machining`; this backend only stores, verifies and distributes them.
+
+**Status: stage 0 (architecture and contracts).** Nothing here is production ready yet. See `docs/roadmap.md`.
+
+This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
+
+## What it does
+
+| Area | Content |
+| --- | --- |
+| Fleet | Vehicle registry (VIN, hardware, current software versions, device certificates), groups and filters |
+| Software | Package intake from `machining`, signature check, version and compatibility metadata, storage |
+| OTA | Campaigns with target selection, batches (canary, staged rollout), scheduling, progress from vehicle reports, pause and rollback |
+| Remote diagnostics | SOVD sessions opened through the vehicle's outbound channel, request proxying, session recording, permissions and audit |
+| Console | Web console for engineers; the same operations as a REST API for agents |
+
+## Layout (planned)
+
+| Path | Content |
+| --- | --- |
+| `dispatch/` | Operation table, domain logic, storage, HTTP adapters |
+| `dispatch/web/` | Web console pages |
+| `dispatch/api/` | REST API (JSON) over the same operation table |
+| `test/` | Unit and integration tests |
+| `docs/` | Architecture, contracts with the vehicle, roadmap, agent rules |
+
+## Build and test (planned)
+
+Requirements: Racket 9 or later.
+
+```bash
+raco test dispatch/ test/
+racket dispatch-cli.rkt serve
+```
+
+## Related repositories
+
+- `powertrain` (private, C): the SoC stack whose `Ota`, `Connectivity` and `Sovd` modules talk to this backend.
+- `chassis` (private, C): the MCU stack, flashed through `powertrain`'s `Ucm`.
+- `machining` (private, Racket, to come): builds and signs the packages this backend distributes.

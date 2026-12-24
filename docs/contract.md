@@ -1,0 +1,58 @@
+# 与车端的契约
+
+本文件是后端 `dispatch` 与车端 `powertrain`（`Ota`、`Connectivity`、`Sovd` 模块）之间的接口约定。改本文件时两仓同步，并在各自的 CHANGELOG 登记版本对应关系。契约版本号 `contract-version`，当前为 1。
+
+## 1. 通道
+
+- 车端用设备证书（设备登记时签发，证书里的主题是车辆标识）建立 TLS 连接到 `connect-url`。
+- 连接建立后车端发送 `hello`：车辆标识、契约版本、当前软件版本清单。后端回 `welcome`：后端版本、心跳周期、待处理指令数。
+- 指令和事件都是 JSON 文本，格式见下。每条消息带 `id`（UUID）和 `timestamp`（UTC，ISO 8601）。
+
+## 2. 指令（后端 → 车端）
+
+| 指令 | 字段 | 车端动作 | 结果事件 |
+| --- | --- | --- | --- |
+| `check-update` | 无 | 车端上报当前软件清单 | `software-report` |
+| `download` | `assignment`、`package`（id、版本、各分区大小与哈希）、`urls`、`signature` | 校验签名后分块下载，断点续传 | `download-progress`（分块上报）、`download-result` |
+| `install` | `assignment`、`package`、`slot-policy` | 交给 `Ucm` 安装，按策略切换分区，失败回滚 | `install-result`（含是否需要重启、重启后是否确认） |
+| `confirm` | `assignment` | 车端重新上线后确认新软件运行正常 | `install-result`（final） |
+| `open-session` | `session`（id）、`mode`（只读/读写）、`resources` | 车端 `Sovd` 把指定资源绑定到这条会话 | `session-opened` |
+| `close-session` | `session` | 解绑资源 | `session-closed` |
+
+指令带 `sequence`（每条通道单调递增）和 `signature`（后端私钥对指令正文的签名），车端验签并拒绝序号倒退的指令。
+
+## 3. 事件（车端 → 后端）
+
+| 事件 | 字段 | 含义 |
+| --- | --- | --- |
+| `software-report` | `software`：各 ECU/分区的软件标识、版本、状态 | 车端当前软件清单，登记和 `check-update` 都用它 |
+| `download-progress` | `assignment`、`received-bytes`、`total-bytes` | 下载进度 |
+| `download-result` | `assignment`、`result`（ok、hash-mismatch、io-error、aborted） | 下载结果 |
+| `install-result` | `assignment`、`result`（ok、failed-rolled-back、failed-pending-rollback）、`detail` | 安装结果；`ok` 且需要重启的，重启后再发一条带 `confirmed` 的 |
+| `session-opened`、`session-closed` | `session` | 诊断会话状态 |
+
+后端对每条事件回 `ack`（带同一 `id`）；车端在收到 `ack` 前重发，间隔按心跳周期。
+
+## 4. 远程诊断会话
+
+会话打开后，后端把工程师的 SOVD 请求（方法、路径、JSON 正文）原样装进 `sovd-request` 指令，车端 `Sovd` 执行后用 `sovd-response` 事件回状态码和正文。记录在后端，车端只转发不落盘。
+
+## 5. 软件包清单
+
+`machining` 产出的归档里 `manifest.json`：
+
+```json
+{
+  "contract-version": 1,
+  "software-id": "com.example.radar-app",
+  "version": "2.3.1",
+  "compatible-hardware": ["aod-192-a"],
+  "components": [
+    {"ecu": "soc", "slot": "a", "image": "soc.bin", "size": 1048576, "sha256": "..."},
+    {"ecu": "mcu", "address": "0x00080000", "image": "mcu.s19", "size": 262144, "sha256": "..."}
+  ],
+  "signature": "..."
+}
+```
+
+后端只验签和分发，不解释镜像内容；`mcu` 分区的刷写由车端 `Ucm` 经 `chassis` FBL 完成。
