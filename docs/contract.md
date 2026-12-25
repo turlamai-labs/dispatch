@@ -8,6 +8,14 @@
 - 连接建立后车端发送 `hello`：车辆标识、契约版本、当前软件版本清单。后端回 `welcome`：后端版本、心跳周期、待处理指令数。
 - 指令和事件都是 JSON 文本，格式见下。每条消息带 `id`（UUID）和 `timestamp`（UTC，ISO 8601）。
 
+后端通道的行为（`dispatch/channel.rkt`）：
+
+- 传输：`serve` 给了 `tls-cert`、`tls-key`、`tls-ca` 时通道是 TLS 1.2，并要求车端出示由 `tls-ca` 签发的设备证书；三者都不给时是明文 TCP，只用于台架和模拟器。证书主题（如 `/CN=vehicle-1/O=fleet`）记入车辆的 `certificate-subject`；已登记主题的车辆只接受同主题的连接，明文连接被关闭。
+- 握手：连接后 10 秒内没有收到合法的 `hello`（`contract-version` 为 1，`vehicle-id` 是合法标识）就关闭连接。`hello` 里的 `software` 写入车辆的软件清单，并更新 `last-seen`；车辆未登记时按 `vehicle-id` 自动登记（VIN、硬件、证书主题缺省，由人补齐）。
+- 会话：同一辆车的新连接替换旧连接，旧连接被关闭，车端据此重新连接。每个心跳周期后端检查一次指令队列：`queued` 的指令按先后签名、编号下发，并把状态改为 `sent`；车端不回 ack。没有 `signing-key` 时指令留在队列里，直到有了密钥。
+- 事件：后端对带对象 payload 的消息按 `id` 去重后记录，并回 `ack`；`software-report` 同时写入车辆的软件清单。单行超过 4096 字节的消息丢弃。重复的事件不再入库，但仍然回 `ack`。
+- 签名密钥：64 个十六进制字符的 Ed25519 种子文件，由 `signing-key-create` 生成，属主以外不可读；公钥以十六进制交给车端。指令文本里的 `signature` 是 128 个十六进制字符，签名对象是去掉 `signature` 成员后的原文（见下）。
+
 
 消息格式（契约版本 1）：
 

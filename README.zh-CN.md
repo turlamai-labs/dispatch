@@ -14,6 +14,7 @@
 | --- | --- |
 | 车队 | 车辆登记（VIN、硬件、当前软件版本、设备证书）、分组和筛选 |
 | 软件 | 从 `machining` 接收软件包、验签、版本和兼容性元数据、存储 |
+| 车端通道 | 车端出站会话（TLS，设备证书）、带序号的签名指令、事件记录与 ack、集成测试用的车端模拟器 |
 | OTA | 活动：目标选择、分批（金丝雀、灰度）、定时下发、进度以车端上报为准、暂停和回滚 |
 | 远程诊断 | 经车端出站通道打开 SOVD 会话、请求代理、会话记录、权限和审计 |
 | 控制台 | 工程师用的 Web 控制台；同样的操作以 REST API 提供给 agent |
@@ -22,7 +23,8 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| `dispatch/` | 操作表、领域模块（`fleet.rkt`、`software.rkt`、`ed25519.rkt`）、存储、HTTP 适配 |
+| `dispatch/` | 操作表、领域模块（`fleet.rkt`、`software.rkt`、`channel.rkt`、`ed25519.rkt`）、存储、HTTP 适配 |
+| `dispatch/simulator.rkt` | 车端模拟器，集成测试和 `dispatch simulate` 使用 |
 | `dispatch/web/` | Web 控制台页面 |
 | `dispatch/api/` | REST API（JSON），与操作表同源 |
 | `test/` | 单元测试和集成测试 |
@@ -35,12 +37,17 @@
 ```bash
 raco test dispatch/ test/
 racket dispatch.rkt --help
-racket dispatch.rkt serve --port 8080 --db state/dispatch.db --packages-dir state/packages
+racket dispatch.rkt key create --output state/signing.key      # 打印交给车端的公钥
+racket dispatch.rkt serve --port 8080 --channel-port 8100 --db state/dispatch.db \
+  --packages-dir state/packages --signing-key state/signing.key
+racket dispatch.rkt command create --db state/dispatch.db --vehicle vehicle-1 --type check-update
+racket dispatch.rkt event list --db state/dispatch.db --vehicle vehicle-1
+racket dispatch.rkt simulate --port 8100 --vehicle-id vehicle-1 --public-key <64 位十六进制>
 racket dispatch.rkt package register --db state/dispatch.db --packages-dir state/packages \
   --public-key <64 位十六进制> build/radar-app/2.3.1
 ```
 
-`serve` 的第一行输出是服务地址；`GET /healthz` 返回后端版本与契约版本。
+`serve` 的第一行输出是服务地址和车端通道端口；`GET /healthz` 返回后端版本与契约版本。没有 `--signing-key` 时指令只排队不下发；给了 `--tls-cert`、`--tls-key`、`--tls-ca` 时通道要求车端设备证书。`simulate` 以一辆车的身份连上后端，打印收到的指令。
 
 ## 相关仓库
 
