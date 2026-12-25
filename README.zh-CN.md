@@ -4,7 +4,7 @@
 
 它是车端两套栈的配套：`powertrain`（SoC，含 `Ota`、`Connectivity`、`Sovd` 模块）和 `chassis`（MCU，经 `powertrain` 的 `Ucm` 刷写）。软件包由 `machining` 打包并签名，本后端只存储、验签和分发。
 
-**状态：阶段 1 进行中（操作表、CLI、CI 和车队已完成）。** 这里还没有任何可用于量产的东西。见 `docs/roadmap.md`。
+**状态：阶段 1 进行中（操作表、CLI、CI、车队和软件包已完成）。** 这里还没有任何可用于量产的东西。见 `docs/roadmap.md`。
 
 本仓库为专有软件，版权人 Ren Ji (ren.ji) 保留所有权利，访问本仓库不构成任何许可；见 `LICENSE.txt`。
 
@@ -22,7 +22,7 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| `dispatch/` | 操作表、领域模块（`fleet.rkt`）、存储、HTTP 适配 |
+| `dispatch/` | 操作表、领域模块（`fleet.rkt`、`software.rkt`、`ed25519.rkt`）、存储、HTTP 适配 |
 | `dispatch/web/` | Web 控制台页面 |
 | `dispatch/api/` | REST API（JSON），与操作表同源 |
 | `test/` | 单元测试和集成测试 |
@@ -36,6 +36,8 @@
 raco test dispatch/ test/
 racket dispatch.rkt --help
 racket dispatch.rkt serve --port 8080 --db state/dispatch.db --packages-dir state/packages
+racket dispatch.rkt package register --db state/dispatch.db --packages-dir state/packages \
+  --public-key <64 位十六进制> build/radar-app/2.3.1
 ```
 
 `serve` 的第一行输出是服务地址；`GET /healthz` 返回后端版本与契约版本。
