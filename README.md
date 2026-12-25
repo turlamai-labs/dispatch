@@ -4,7 +4,7 @@ Private, proprietary backend for the vehicle software written by Ren Ji: it regi
 
 It is the counterpart of the vehicle-side stacks: `powertrain` (SoC, with the `Ota`, `Connectivity` and `Sovd` modules) and `chassis` (MCU, flashed through `powertrain`'s `Ucm`). Packages are built and signed by `machining`; this backend only stores, verifies and distributes them.
 
-**Status: stage 0 (architecture and contracts).** Nothing here is production ready yet. See `docs/roadmap.md`.
+**Status: stage 0 done (operation table, CLI and CI); stage 1 in progress.** Nothing here is production ready yet. See `docs/roadmap.md`.
 
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
@@ -18,24 +18,26 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | Remote diagnostics | SOVD sessions opened through the vehicle's outbound channel, request proxying, session recording, permissions and audit |
 | Console | Web console for engineers; the same operations as a REST API for agents |
 
-## Layout (planned)
+## Layout
 
 | Path | Content |
 | --- | --- |
 | `dispatch/` | Operation table, domain logic, storage, HTTP adapters |
 | `dispatch/web/` | Web console pages |
-| `dispatch/api/` | REST API (JSON) over the same operation table |
 | `test/` | Unit and integration tests |
 | `docs/` | Architecture, contracts with the vehicle, roadmap, agent rules |
 
-## Build and test (planned)
+## Build and test
 
-Requirements: Racket 9 or later.
+Requirements: Racket 9 or later (the main distribution with `db` and `web-server`).
 
 ```bash
 raco test dispatch/ test/
-racket dispatch-cli.rkt serve
+racket dispatch.rkt --help
+racket dispatch.rkt serve --port 8080 --db state/dispatch.db --packages-dir state/packages
 ```
+
+`serve` prints the URL of the server as its first line; `GET /healthz` answers the backend and contract versions.
 
 ## Related repositories
 

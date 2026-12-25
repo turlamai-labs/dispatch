@@ -10,4 +10,4 @@
 
 | 组件 | 版本 | 许可证 | 用途 | 引入方式 |
 | --- | --- | --- | --- | --- |
-| （无） | | | | |
+| Racket 主发行版包 `db-lib`、`web-server-lib`、 | 随 Racket 9.3 | Apache 2.0 | SQLite 访问、HTTP 服务、JSON | `raco pkg` 依赖，不复制源码 |

@@ -4,7 +4,7 @@
 
 它是车端两套栈的配套：`powertrain`（SoC，含 `Ota`、`Connectivity`、`Sovd` 模块）和 `chassis`（MCU，经 `powertrain` 的 `Ucm` 刷写）。软件包由 `machining` 打包并签名，本后端只存储、验签和分发。
 
-**状态：阶段 0（架构和契约）。** 这里还没有任何可用于量产的东西。见 `docs/roadmap.md`。
+**状态：阶段 0 完成（操作表、CLI 和 CI），阶段 1 进行中。** 这里还没有任何可用于量产的东西。见 `docs/roadmap.md`。
 
 本仓库为专有软件，版权人 Ren Ji (ren.ji) 保留所有权利，访问本仓库不构成任何许可；见 `LICENSE.txt`。
 
@@ -18,7 +18,7 @@
 | 远程诊断 | 经车端出站通道打开 SOVD 会话、请求代理、会话记录、权限和审计 |
 | 控制台 | 工程师用的 Web 控制台；同样的操作以 REST API 提供给 agent |
 
-## 目录（规划）
+## 目录
 
 | 路径 | 内容 |
 | --- | --- |
@@ -28,14 +28,17 @@
 | `test/` | 单元测试和集成测试 |
 | `docs/` | 架构、与车端的契约、路线、agent 约定 |
 
-## 编译与测试（规划）
+## 编译与测试
 
-需要：Racket 9 或更高。
+需要：Racket 9 或更高，以及 `db-lib`和 `web-server-lib` 包。
 
 ```bash
 raco test dispatch/ test/
-racket dispatch-cli.rkt serve
+racket dispatch.rkt --help
+racket dispatch.rkt serve --port 8080 --db state/dispatch.db --packages-dir state/packages
 ```
+
+`serve` 的第一行输出是服务地址；`GET /healthz` 返回后端版本与契约版本。
 
 ## 相关仓库
 

@@ -1,23 +1,4 @@
-# Build output
-/build/
-/out/
-/generated/
-*.o
-*.a
-*.obj
-*.lib
-*.map
-*.elf
-*.bin
-*.so
-
-# Generated configuration is produced by the machining tool and never edited
-# by hand. Reference configurations are kept under examples/.
-/config/generated/
-
-# IDE and OS
-/.vscode/
-/.idea/
-/.clangd
-/compile_commands.json
+compiled/
+*.rkt~
 .DS_Store
+/state/
