@@ -10,7 +10,8 @@
 ## 写
 
 - 新能力先进操作表（领域模块如 `dispatch/fleet.rkt` 定义操作，`dispatch/table.rkt` 放表的结构与校验，`dispatch/core.rkt` 汇总），再补适配层（REST、Web、CLI）；不在适配层写逻辑。
-- 新增一个操作必须同时补：操作表表项与错误码、领域模块的表级测试（`test/<模块>-test.rkt`，`test/core-test.rkt` 核对本文档与代码一致）、本文档的操作表。数据库经 `current-store` 参数传给操作，软件包目录经 `current-packages-dir` 参数：`serve` 在运行期间设置，CLI 在一条命令内设置。
+- 新增一个操作必须同时补：操作表表项与错误码、领域模块的表级测试（`test/<模块>-test.rkt`，`test/core-test.rkt` 核对本文档与代码一致）、本文档的操作表。数据库经 `current-store` 参数传给操作，软件包目录经 `current-packages-dir` 参数，签名密钥与心跳周期经 `current-signing-key`、`current-heartbeat-ms` 参数：`serve` 在运行期间设置，CLI 在一条命令内设置。
+- 车端通道的会话只存在于 `serve` 的进程里：另起进程的 `session list` 看不到在线的车，指令排队后要等车端下一次心跳才下发（至多一个 `heartbeat` 周期）。需要立即下发的调用方与 `serve` 在同一进程，或走 REST API。
 - 修改车端契约（`docs/contract.md`）时同时改 `powertrain` 对应模块的 issue，并在两仓的 CHANGELOG 登记版本对应关系。
 - 数据库里只有合成数据；测试只写临时目录。
 
@@ -19,7 +20,7 @@
 | 操作 | 输入 | 输出 | 权限 |
 | --- | --- | --- | --- |
 | `version` | — | `version`、`contract-version` | read |
-| `serve` | `port`（0–65535，必填；0 取空闲端口）、`db`（SQLite 文件路径，必填）、`packages-dir`（可选，不存在则创建） | `url`；打开数据库并启动 HTTP 服务，直到被停止 | admin |
+| `serve` | `port`（0–65535，必填；0 取空闲端口）、`channel-port`（0–65535，必填；车端通道的端口，0 取空闲端口）、`db`（SQLite 文件路径，必填）、`packages-dir`（可选，不存在则创建）、`signing-key`（可选，Ed25519 种子文件：64 个十六进制字符，属主以外不可读；缺省时指令只排队不下发）、`heartbeat`（可选，500–3600000 毫秒，缺省 10000）、`tls-cert`、`tls-key`、`tls-ca`（三者同给则通道走 TLS 并要求车端设备证书） | `url`、`channel-port`；打开数据库、启动 HTTP 服务与车端通道，直到被停止 | admin |
 | `vehicle-list` | `group`（可选，只列该组成员） | `vehicles`：每辆车的 `vehicle-id`、`vin`、`hardware`、`certificate-subject`（首次由通道登记的车这三项缺省）、`created`、`last-seen`、`groups` | read |
 | `vehicle-show` | `vehicle-id`（必填） | 同上，另加 `software`：车端最近一次上报的 `ecu`、`id`、`version`、`reported` | read |
 | `vehicle-create` | `vehicle-id`（必填，1–64 个 `[A-Za-z0-9._-]`）、`vin`（必填，17 位，不含 I、O、Q）、`hardware`（必填）、`certificate-subject`（必填） | `vehicle-id`；已存在报 `conflict`，VIN 重复也报 `conflict` | operator |
@@ -29,6 +30,13 @@
 | `package-list` | — | `packages`：每个包的 `software-id`、`version`、`compatible-hardware`、`registered` | read |
 | `package-show` | `software-id`、`version`（必填） | 同上，另加 `components`：清单里各分区的 `ecu`、`slot`、`address`（有则给出）、`image`、`size`、`sha256` | read |
 | `package-register` | `directory`（必填，`machining` 产出的目录：`manifest.json` 和镜像）、`public-key`（可选，Ed25519 公钥 64 个十六进制字符，缺省用该 `software-id` 已记录的公钥） | `software-id`、`version`；验签或哈希不符报 `rejected`，首次登记不带公钥报 `not-ready`，同一软件换公钥或重复登记报 `conflict`，缺镜像报 `not-found` | operator |
+| `command-list` | `vehicle-id`（可选，只列该车的指令） | `commands`：每条指令的 `command-id`、`vehicle-id`、`type`、`payload`、`state`（`queued`、`sent`、`cancelled`）、`sequence`（下发后才有）、`created`、`sent` | read |
+| `command-show` | `command-id`（必填） | 同上一条指令 | read |
+| `command-create` | `vehicle-id`（必填，已登记的车）、`type`（必填，契约第 2 节的指令名）、`payload`（必填，JSON 对象） | `command-id`、`state`；车在线时由通道签名并下发 | operator |
+| `command-cancel` | `command-id`（必填） | `command-id`、`state`（`cancelled`）；已下发报 `conflict` | operator |
+| `event-list` | `vehicle-id`（可选，只列该车的事件）、`limit`（可选，1–1000，缺省 100） | `events`：车端最近上报的事件，最新在前；每条的 `event-id`、`vehicle-id`、`type`、`payload`、`received` | read |
+| `session-list` | — | `sessions`：当前进程里在线的车，每辆的 `vehicle-id`、`peer`、`certificate-subject`（明文连接缺省） | read |
+| `signing-key-create` | `output`（必填，新文件路径） | `output`、`public-key`（64 个十六进制字符，写入车端）；文件已存在报 `conflict`；不需要数据库 | admin |
 
 ## 错误码
 

@@ -4,7 +4,9 @@
 ;
 ;   dispatch --help                         Print the operation table as JSON
 ;   dispatch version                        Run the version operation
-;   dispatch serve --db <file> [--port <n>] [--packages-dir <dir>]
+;   dispatch serve --db <file> [--port <n>] [--channel-port <n>] [--packages-dir <dir>]
+;                  [--signing-key <file>] [--heartbeat <ms>]
+;                  [--tls-cert <c> --tls-key <k> --tls-ca <ca>]
 ;   dispatch vehicle list --db <file> [--group <name>]
 ;   dispatch vehicle show --db <file> <vehicle-id>
 ;   dispatch vehicle create --vehicle-id <id> --vin <vin> --hardware <h>
@@ -17,11 +19,21 @@
 ;   dispatch package show --db <file> <software-id> <version>
 ;   dispatch package register --db <file> --packages-dir <dir> [--public-key <hex>]
 ;                          <directory>
+;   dispatch command list --db <file> [--vehicle <id>]
+;   dispatch command show --db <file> <command-id>
+;   dispatch command create --db <file> --vehicle <id> --type <t> [--payload <json>]
+;   dispatch command cancel --db <file> <command-id>
+;   dispatch event list --db <file> [--vehicle <id>] [--limit <n>]
+;   dispatch session list --db <file>
+;   dispatch key create --output <file>
+;   dispatch simulate --port <n> --vehicle-id <id> [--public-key <hex>] [--event <t>]
 ;
-; Every command runs one operation of dispatch/core.rkt and prints its result
-; as JSON. The exit code is 0 on success, 1 when the operation fails and 2 on
-; a usage error. A command that touches the storage takes --db; the database
-; is opened for the command and is not part of the operation's input.
+; Every command but simulate runs one operation of dispatch/core.rkt and
+; prints its result as JSON; simulate runs the vehicle simulator of
+; dispatch/simulator.rkt against a running backend. The exit code is 0 on
+; success, 1 when the operation fails and 2 on a usage error. A command
+; that touches the storage takes --db; the database is opened for the
+; command and is not part of the operation's input.
 
 #lang racket/base
 
@@ -30,6 +42,7 @@
          racket/list
          racket/match
          "core.rkt"
+         "simulator.rkt"
          "software.rkt"
          "store.rkt")
 
@@ -37,8 +50,20 @@
 
 ;; Prints a value as one line of JSON.
 (define (emit v)
-  (displayln (jsexpr->string v)))
+  (displayln (jsexpr->string v))
+  (flush-output))
 
+;; Prints the log of the backend to stderr while serve runs.
+(define (log-to-stderr)
+  (define receiver (make-log-receiver (current-logger) 'info))
+  (thread
+   (lambda ()
+     (let loop ()
+       (define record (sync receiver))
+       ;; The Racket internals log at info too; only the backend is shown.
+       (unless (regexp-match? #px"racket/contract|collapsible|cm-accomplice" (format "~a" (vector-ref record 1)))
+         (eprintf "~a: ~a\n" (vector-ref record 0) (vector-ref record 1)))
+       (loop)))))
 
 ;; Parses the arguments of serve into the input of the operation.
 (define (serve-input)
@@ -49,8 +74,15 @@
    #:once-each
    [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)]
    [("-p" "--port") p "TCP port of the HTTP server (default 8080)" (hash-set! input 'port (string->number p))]
-   [("--packages-dir") d "Directory holding the uploaded packages" (hash-set! input 'packages-dir d)])
+   [("-c" "--channel-port") p "TCP port of the vehicle channel (default 8100, 0 picks a free port)" (hash-set! input 'channel-port (string->number p))]
+   [("--packages-dir") d "Directory holding the uploaded packages" (hash-set! input 'packages-dir d)]
+   [("--signing-key") k "File holding the 64 hex digits of the seed commands are signed with" (hash-set! input 'signing-key k)]
+   [("--heartbeat") h "Heartbeat in milliseconds announced to the vehicles (default 10000)" (hash-set! input 'heartbeat (string->number h))]
+   [("--tls-cert") c "Server certificate of the channel; with --tls-key and --tls-ca the channel takes TLS connections only" (hash-set! input 'tls-cert c)]
+   [("--tls-key") k "Key of the server certificate" (hash-set! input 'tls-key k)]
+   [("--tls-ca") c "CA that issued the device certificates" (hash-set! input 'tls-ca c)])
   (unless (hash-has-key? input 'port) (hash-set! input 'port 8080))
+  (unless (hash-has-key? input 'channel-port) (hash-set! input 'channel-port 8100))
   input)
 
 ;; The parsers of the commands with storage. Each returns the input of its
@@ -134,8 +166,104 @@
    #:args (directory) (hash-set! input 'directory directory))
   input)
 
+(define (command-list-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch command list"
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)]
+   [("--vehicle") v "Only the commands of this vehicle" (hash-set! input 'vehicle-id v)])
+  input)
+
+(define (command-show-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch command show"
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)]
+   #:args (command-id) (hash-set! input 'command-id command-id))
+  input)
+
+(define (command-create-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch command create"
+   #:once-each
+   [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)]
+   [("--vehicle") v "Vehicle the command is for" (hash-set! input 'vehicle-id v)]
+   [("--type") t "Command type" (hash-set! input 'type t)]
+   [("--payload") p "Payload of the command as JSON, default {}" (hash-set! input 'payload (string->jsexpr p))])
+  (unless (hash-has-key? input 'payload) (hash-set! input 'payload (hasheq)))
+  input)
+
+(define (command-cancel-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch command cancel"
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)]
+   #:args (command-id) (hash-set! input 'command-id command-id))
+  input)
+
+(define (event-list-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch event list"
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)]
+   [("--vehicle") v "Only the events of this vehicle" (hash-set! input 'vehicle-id v)]
+   [("--limit") n "At most this many events" (hash-set! input 'limit (string->number n))])
+  input)
+
+(define (session-list-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch session list"
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)])
+  input)
+
+(define (signing-key-create-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch key create"
+   #:once-each
+   [("--output") o "New file the seed is written to" (hash-set! input 'output o)])
+  input)
+
+;; Runs the vehicle simulator against a running backend: connects, sends
+;; one event when `--event` is given and otherwise stays online and
+;; prints every command it receives.
+(define (simulate)
+  (define host "127.0.0.1")
+  (define port #f)
+  (define vehicle-id #f)
+  (define key #f)
+  (define software '())
+  (define event #f)
+  (define payload (hasheq))
+  (command-line
+   #:program "dispatch simulate"
+   #:once-each
+   [("--host") h "Host of the backend, default 127.0.0.1" (set! host h)]
+   [("-p" "--port") p "Channel port of the backend" (set! port (string->number p))]
+   [("--vehicle-id") v "Id the vehicle sends in hello" (set! vehicle-id v)]
+   [("--public-key") k "Backend public key as 64 hex digits" (set! key k)]
+   [("--software") s "Software list as JSON, default []" (set! software (string->jsexpr s))]
+   [("--event") e "Send one event of this type and exit" (set! event e)]
+   [("--payload") p "Payload of the event as JSON, default {}" (set! payload (string->jsexpr p))]
+   #:args () (void))
+  (unless (and port vehicle-id)
+    (raise-user-error "dispatch simulate: --port and --vehicle-id are required"))
+  (define sim (simulator-connect #:host host #:port port #:vehicle-id vehicle-id
+                                 #:software software #:public-key key))
+  (if event
+      (begin (emit (hasheq 'event event 'result (symbol->string (simulator-send! sim event payload))))
+             (simulator-close! sim)
+             0)
+      (begin
+        (let loop ()
+          (define command (sync (simulator-commands sim)))
+          (when (eof-object? command) (raise-user-error "dispatch simulate: disconnected"))
+          (emit command)
+          (loop)))))
+
 ;; The commands with storage: the two words that select the command, their
-;; operation and the parser of the arguments.
 ;; operation and the parser of the arguments.
 (define commands
   (hash '("vehicle" "list") (cons 'vehicle-list vehicle-list-input)
@@ -146,24 +274,37 @@
         '("group" "create") (cons 'group-create group-create-input)
         '("package" "list") (cons 'package-list package-list-input)
         '("package" "show") (cons 'package-show package-show-input)
-        '("package" "register") (cons 'package-register package-register-input)))
+        '("package" "register") (cons 'package-register package-register-input)
+        '("command" "list") (cons 'command-list command-list-input)
+        '("command" "show") (cons 'command-show command-show-input)
+        '("command" "create") (cons 'command-create command-create-input)
+        '("command" "cancel") (cons 'command-cancel command-cancel-input)
+        '("event" "list") (cons 'event-list event-list-input)
+        '("session" "list") (cons 'session-list session-list-input)
+        '("key" "create") (cons 'signing-key-create signing-key-create-input)))
 
 ;; Opens the database named in `input`, runs the operation with the database
 ;; bound and closes the database again. The `db` and `packages-dir` inputs
 ;; are not part of the operation's input.
+;; The operations that need no database.
+(define storage-free '(signing-key-create))
+
 (define (run-with-db operation input)
   (define db (hash-ref input 'db #f))
-  (unless db
-    (raise-user-error "~a: --db is required" operation))
-  (define store (open-store db))
   (define clean (for/hash ([(k v) (in-hash input)] #:unless (memq k '(db packages-dir))) (values k v)))
-  (dynamic-wind
-    void
-    (lambda ()
-      (parameterize ([current-store store]
-                     [current-packages-dir (hash-ref input 'packages-dir #f)])
-        (call operation clean #:role 'admin)))
-    (lambda () (store-close store))))
+  (cond
+    [(and (not db) (memq operation storage-free)) (call operation clean #:role 'admin)]
+    [else
+     (unless db
+       (raise-user-error "~a: --db is required" operation))
+     (define store (open-store db))
+     (dynamic-wind
+       void
+       (lambda ()
+         (parameterize ([current-store store]
+                        [current-packages-dir (hash-ref input 'packages-dir #f)])
+           (call operation clean #:role 'admin)))
+       (lambda () (store-close store)))]))
 
 ;; Runs one operation and prints its result. Returns the exit code.
 (define (run thunk)
@@ -174,7 +315,8 @@
     0))
 
 ;; The usage line printed on a usage error.
-(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ...]")
+(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ... | command ... | event ... | session ... | key ... | simulate]")
+
 
 ;; Entry point. `argv` defaults to the command line of the process.
 (define (main . argv)
@@ -186,10 +328,16 @@
       [(list "serve" rest ...)
        (define input (parameterize ([current-command-line-arguments (list->vector rest)])
                        (serve-input)))
+       (log-to-stderr)
        (run (lambda ()
               (define result (call 'serve input #:role 'admin))
+              (emit result)
               (do () (#f) (sleep 60)) ; serve runs until interrupted
               result))]
+      [(list "simulate" rest ...)
+       (with-handlers ([exn:fail? (lambda (e) (eprintf "~a\n" (exn-message e)) 1)])
+         (parameterize ([current-command-line-arguments (list->vector rest)])
+           (simulate)))]
       [(list _ _ rest ...)
        (define entry (hash-ref commands (take args 2) #f))
        (unless entry

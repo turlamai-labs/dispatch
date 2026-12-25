@@ -34,7 +34,7 @@
 
 ;; Schema version written by this release. Bump it with every schema change
 ;; and add the matching step to `schema-steps`.
-(define current-schema-version 3)
+(define current-schema-version 4)
 
 ;; Step 1: the metadata table and the audit trail.
 (define (schema-step-1 conn)
@@ -118,8 +118,40 @@
        software_id TEXT PRIMARY KEY,
        public_key TEXT NOT NULL)"))
 
+;; Step 4: the channel. A command is queued for one vehicle and stays
+;; queued until the vehicle's session delivers it (`sent`); the modules
+;; that created it close it when the result event arrives. `sequence` is
+;; the number the channel assigned when the command was signed and
+;; written; the vehicle refuses a number that does not increase. The last
+;; number written per vehicle is kept in `vehicle.last_sequence` so that
+;; a restarted backend never goes backwards. An event is what a vehicle
+;; reported; a resent event is recognised by its id and not stored twice.
+(define (schema-step-4 conn)
+  (query-exec conn
+    "CREATE TABLE command (
+       command_id TEXT PRIMARY KEY,
+       vehicle_id TEXT NOT NULL REFERENCES vehicle(vehicle_id) ON DELETE CASCADE,
+       type TEXT NOT NULL,
+       payload TEXT NOT NULL,
+       state TEXT NOT NULL,
+       sequence INTEGER,
+       created TEXT NOT NULL,
+       sent TEXT)")
+  (query-exec conn
+    "CREATE INDEX command_vehicle ON command (vehicle_id, state)")
+  (query-exec conn
+    "CREATE TABLE event (
+       event_id TEXT PRIMARY KEY,
+       vehicle_id TEXT NOT NULL REFERENCES vehicle(vehicle_id) ON DELETE CASCADE,
+       type TEXT NOT NULL,
+       payload TEXT NOT NULL,
+       received TEXT NOT NULL)")
+  (query-exec conn
+    "CREATE INDEX event_vehicle ON event (vehicle_id, received)")
+  (query-exec conn "ALTER TABLE vehicle ADD COLUMN last_sequence INTEGER NOT NULL DEFAULT 0"))
+
 ;; The schema steps in order; step n brings the schema from version n-1 to n.
-(define schema-steps (vector schema-step-1 schema-step-2 schema-step-3))
+(define schema-steps (vector schema-step-1 schema-step-2 schema-step-3 schema-step-4))
 
 ;; Runs the schema steps from `from` (exclusive) to `to` (inclusive).
 (define (apply-steps conn from to)

@@ -29,6 +29,7 @@
          racket/string
          "ed25519.rkt"
          "hash.rkt"
+         "message.rkt"
          "store.rkt"
          "table.rkt"
          "time.rkt"
@@ -150,16 +151,6 @@
           'compatible-hardware hardware
           'components (map parse-component components)
           'signature signature))
-
-;; The manifest text that was signed: the raw text without the
-;; `signature` member, the same rule as for the commands of the channel.
-(define (signed-text raw)
-  (define tail #px",\\s*\"signature\"\\s*:\\s*\"[^\"]*\"")
-  (define head #px"\"signature\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*")
-  (cond
-    [(regexp-match? tail raw) (regexp-replace tail raw "")]
-    [(regexp-match? head raw) (regexp-replace head raw "")]
-    [else (fail 'rejected "manifest has no signature member")]))
 
 ;; Verifies the size and the SHA-256 of one image against the manifest.
 (define (verify-image! source c)
