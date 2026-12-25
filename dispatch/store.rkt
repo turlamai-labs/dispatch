@@ -34,7 +34,7 @@
 
 ;; Schema version written by this release. Bump it with every schema change
 ;; and add the matching step to `schema-steps`.
-(define current-schema-version 2)
+(define current-schema-version 3)
 
 ;; Step 1: the metadata table and the audit trail.
 (define (schema-step-1 conn)
@@ -87,8 +87,39 @@
   (query-exec conn
     "CREATE INDEX vehicle_software_vehicle ON vehicle_software (vehicle_id)"))
 
+;; Step 3: the software packages. A package is one version of a software
+;; id, stored under the packages directory; its components are what the
+;; manifest lists for the vehicles. The signing key is the public key of
+;; the `machining` instance that signed the first version of a software
+;; id; every later version must be signed with the same key.
+(define (schema-step-3 conn)
+  (query-exec conn
+    "CREATE TABLE package (
+       software_id TEXT NOT NULL,
+       version TEXT NOT NULL,
+       compatible_hardware TEXT NOT NULL,
+       registered TEXT NOT NULL,
+       PRIMARY KEY (software_id, version))")
+  (query-exec conn
+    "CREATE TABLE package_component (
+       software_id TEXT NOT NULL,
+       version TEXT NOT NULL,
+       position INTEGER NOT NULL,
+       ecu TEXT NOT NULL,
+       slot TEXT,
+       address TEXT,
+       image TEXT NOT NULL,
+       size INTEGER NOT NULL,
+       sha256 TEXT NOT NULL,
+       PRIMARY KEY (software_id, version, position),
+       FOREIGN KEY (software_id, version) REFERENCES package(software_id, version) ON DELETE CASCADE)")
+  (query-exec conn
+    "CREATE TABLE signing_key (
+       software_id TEXT PRIMARY KEY,
+       public_key TEXT NOT NULL)"))
+
 ;; The schema steps in order; step n brings the schema from version n-1 to n.
-(define schema-steps (vector schema-step-1 schema-step-2))
+(define schema-steps (vector schema-step-1 schema-step-2 schema-step-3))
 
 ;; Runs the schema steps from `from` (exclusive) to `to` (inclusive).
 (define (apply-steps conn from to)

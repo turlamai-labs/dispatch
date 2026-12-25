@@ -4,7 +4,7 @@ Private, proprietary backend for the vehicle software written by Ren Ji: it regi
 
 It is the counterpart of the vehicle-side stacks: `powertrain` (SoC, with the `Ota`, `Connectivity` and `Sovd` modules) and `chassis` (MCU, flashed through `powertrain`'s `Ucm`). Packages are built and signed by `machining`; this backend only stores, verifies and distributes them.
 
-**Status: stage 1 in progress (operation table, CLI, CI and the fleet are done).** Nothing here is production ready yet. See `docs/roadmap.md`.
+**Status: stage 1 in progress (operation table, CLI, CI, the fleet and the software packages are done).** Nothing here is production ready yet. See `docs/roadmap.md`.
 
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
@@ -22,7 +22,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 
 | Path | Content |
 | --- | --- |
-| `dispatch/` | Operation table, domain modules (`fleet.rkt`), storage, HTTP adapters |
+| `dispatch/` | Operation table, domain modules (`fleet.rkt`, `software.rkt`, `ed25519.rkt`), storage, HTTP adapters |
 | `dispatch/web/` | Web console pages |
 | `test/` | Unit and integration tests |
 | `docs/` | Architecture, contracts with the vehicle, roadmap, agent rules |
@@ -35,6 +35,8 @@ Requirements: Racket 9 or later (the main distribution with `db` and `web-server
 raco test dispatch/ test/
 racket dispatch.rkt --help
 racket dispatch.rkt serve --port 8080 --db state/dispatch.db --packages-dir state/packages
+racket dispatch.rkt package register --db state/dispatch.db --packages-dir state/packages \
+  --public-key <64 hex digits> build/radar-app/2.3.1
 ```
 
 `serve` prints the URL of the server as its first line; `GET /healthz` answers the backend and contract versions.
