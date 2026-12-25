@@ -43,11 +43,11 @@ Dispatch 是车端软件的后端。它解决四件事：车队里有哪些车�
                                 ▼
                        操作表 dispatch/core.rkt
                                 │
-        ┌───────────────┬───────┴────────┬────────────────┐
-        ▼               ▼                ▼                ▼
-     fleet          software           ota             rdiag
-   车辆与分组      软件包与验签     活动与批次      远程诊断会话
-        └───────────────┴───────┬────────┴────────────────┘
+        ┌───────────────┬───────┴────────┬────────────────┬──────────────┐
+        ▼               ▼                ▼                ▼              ▼
+     fleet          software           ota             rdiag          token
+   车辆与分组      软件包与验签     活动与批次      远程诊断会话     API 令牌
+        └───────────────┴───────┬────────┴────────────────┴──────────────┘
                                 ▼
                     车端通道 dispatch/channel.rkt
                 （指令队列、事件记录、会话、签名下发）
@@ -87,6 +87,12 @@ SOVD（ISO 17978）的服务在车端实现，后端只做会话代理：工程�
 - 资源按路径前缀授权：会话的 `resources` 是前缀列表，请求的 `path` 必须落在其中一个前缀下；`read-only` 会话只发 `GET`。`read-write` 需要 admin。
 
 领域模块通过通道的三个钩子接入：`current-hello-hook`（车端上线）、`current-command-sent-hook`（指令已写出）、`current-event-hook`（事件已记录）。`core.rkt` 把各模块的事件钩子合成一个，单个钩子失败只记日志。
+
+## REST API 与令牌
+
+`dispatch/web.rkt` 把 HTTP 请求映射到操作表：`GET /operations` 公开返回整张表（不含 `serve`），`POST /operations/<name>` 以 JSON 正文为输入、以令牌的角色为角色运行一个操作。适配层没有逻辑：错误码映射为 HTTP 状态（`invalid-argument` 400、`unauthorized` 401、`permission-denied` 403、`unknown-operation`/`not-found` 404、`conflict` 409、`rejected` 422、`not-ready` 503、其余 500），正文统一为 `{"error", "message"}`。
+
+`dispatch/token.rkt` 管理令牌：令牌是 `dpt_` 加 32 字节随机数的十六进制，只在创建时返回一次；`api_token` 表只存 SHA-256、名字、角色、创建与最近使用时间、撤销时间。每次请求按哈希查角色并记录最近使用；撤销后立即失效，记录保留作审计。同名令牌在未撤销前报 `conflict`，撤销后允许重建。`serve` 在启动 HTTP 服务前把操作表放进 `current-rest-operations`（服务线程在创建时继承参数）。
 
 ## 与 machining 的接口
 

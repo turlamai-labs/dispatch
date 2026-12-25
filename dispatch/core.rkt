@@ -26,12 +26,14 @@
          "rdiag.rkt"
          "software.rkt"
          "store.rkt"
+         "token.rkt"
          (rename-in "table.rkt" [call run-operation] [table->jsexpr table-description])
          "version.rkt"
          "web.rkt")
 
 (provide (struct-out operation)
          (struct-out field)
+         (struct-out dispatch-error)
          operations
          operation-of
          operation->jsexpr
@@ -43,7 +45,8 @@
          fail
          serve-stop
          current-signing-key
-         current-heartbeat-ms)
+         current-heartbeat-ms
+         current-rest-operations)
 
 ;; ---------------------------------------------------------------- version
 ;; Reports the backend and contract versions.
@@ -95,7 +98,10 @@
      (current-heartbeat-ms (hash-ref input 'heartbeat 10000))
      (define store (open-store (hash-ref input (quote db))))
      (current-store store)
-     (define server (start-web #:port (hash-ref input 'port)))
+     ;; The REST API runs the same table as the CLI. The parameters must be
+     ;; set before the server starts: its threads inherit them at creation.
+     (current-rest-operations (operations))
+     (define server (start-web #:port (hash-ref input (quote port))))
      ;; The vehicles download the images from this server unless the
      ;; operator names another address in front of it.
      (define base (string-append (hash-ref input 'download-base (web-server-url server))
@@ -123,6 +129,7 @@
     (current-store #f)
     (current-packages-dir #f)
     (current-signing-key #f)
+    (current-rest-operations '())
     (web-stop server)
     (channel-stop channel)
     (store-close store)
@@ -130,7 +137,7 @@
 
 ;; The table. Order is the order of the documentation.
 (define (operations)
-  (list* op-version op-serve (append fleet-operations software-operations channel-operations ota-operations rdiag-operations)))
+  (list* op-version op-serve (append fleet-operations software-operations channel-operations ota-operations rdiag-operations token-operations)))
 
 ;; Returns the operation of `name`, #f when there is none.
 (define (operation-of name)

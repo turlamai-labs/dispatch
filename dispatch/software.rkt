@@ -69,28 +69,12 @@
 ;; The directory the packages are stored under, #f when none is set.
 (define current-packages-dir (make-parameter #f))
 
-;; Returns the open store or fails with not-ready.
-(define (require-store)
-  (define s (current-store))
-  (unless s
-    (fail 'not-ready "no database is open"))
-  s)
-
 ;; Returns the packages directory or fails with not-ready.
 (define (require-packages-dir)
   (define d (current-packages-dir))
   (unless d
     (fail 'not-ready "no packages directory is set"))
   d)
-
-;; Runs `body` inside one transaction of the store.
-(define (with-transaction body)
-  (define conn (store-connection (require-store)))
-  (start-transaction conn)
-  (with-handlers ([exn? (lambda (e) (rollback-transaction conn) (raise e))])
-    (define result (body conn))
-    (commit-transaction conn)
-    result))
 
 ;; ------------------------------------------------------------- manifest
 ;; Fails with invalid-argument naming the manifest member.

@@ -270,7 +270,7 @@
     (hash-set! input 'batches (string->jsexpr b))])
   input)
 
-;; The input of a diagnostic command that takes --db and a positional id.
+;; The input of a command that takes --db and a positional id.
 (define (diag-id-input program key)
   (define input (make-hash))
   (command-line
@@ -328,6 +328,29 @@
 (define (diag-request-show-input)
   (diag-id-input "dispatch diag request show" 'request-id "<request-id>"))
 
+;; The input of `token list`: --db only.
+(define (token-list-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch token list"
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)])
+  input)
+
+;; The input of `token create`: --db, --role and the name.
+(define (token-create-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch token create"
+   #:once-each
+   [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)]
+   [("--role") r "Role of the token: read, operator or admin (operator)"
+    (hash-set! input 'role r)]
+   #:args (name) (hash-set! input 'name name))
+  (unless (hash-has-key? input 'role) (hash-set! input 'role "operator"))
+  input)
+
+(define (token-revoke-input)
+  (diag-id-input "dispatch token revoke" 'name "<name>"))
 ;; Runs the vehicle simulator against a running backend: connects, sends
 ;; one event when `--event` is given and otherwise stays online and
 ;; prints every command it receives.
@@ -398,7 +421,10 @@
         '("diag" "session" "create") (cons 'diag-session-create diag-session-create-input)
         '("diag" "session" "close") (cons 'diag-session-close diag-session-close-input)
         '("diag" "request" "create") (cons 'diag-request-create diag-request-create-input)
-        '("diag" "request" "show") (cons 'diag-request-show diag-request-show-input)))
+        '("diag" "request" "show") (cons 'diag-request-show diag-request-show-input)
+        '("token" "create") (cons 'token-create token-create-input)
+        '("token" "list") (cons 'token-list token-list-input)
+        '("token" "revoke") (cons 'token-revoke token-revoke-input)))
 
 ;; Opens the database named in `input`, runs the operation with the database
 ;; bound and closes the database again. The `db` and `packages-dir` inputs
@@ -432,7 +458,7 @@
     0))
 
 ;; The usage line printed on a usage error.
-(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ... | command ... | event ... | session ... | key ... | campaign ... | diag ... | simulate]")
+(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ... | command ... | event ... | session ... | key ... | campaign ... | diag ... | token ... | simulate]")
 
 
 ;; Entry point. `argv` defaults to the command line of the process.

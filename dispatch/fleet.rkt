@@ -64,23 +64,6 @@
 (define (software-list? v)
   (and (list? v) (andmap software-entry? v)))
 
-;; ------------------------------------------------------------- access
-;; Returns the open store or fails with not-ready.
-(define (require-store)
-  (define s (current-store))
-  (unless s
-    (fail 'not-ready "no database is open"))
-  s)
-
-;; Runs `body` inside one transaction of the store.
-(define (with-transaction body)
-  (define conn (store-connection (require-store)))
-  (start-transaction conn)
-  (with-handlers ([exn? (lambda (e) (rollback-transaction conn) (raise e))])
-    (define result (body conn))
-    (commit-transaction conn)
-    result))
-
 ;; Whether a vehicle exists.
 (define (vehicle-exists? conn vehicle-id)
   (not (null? (query-rows conn "SELECT 1 FROM vehicle WHERE vehicle_id = $1" vehicle-id))))
