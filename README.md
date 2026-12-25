@@ -14,6 +14,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | --- | --- |
 | Fleet | Vehicle registry (VIN, hardware, current software versions, device certificates), groups and filters |
 | Software | Package intake from `machining`, signature check, version and compatibility metadata, storage |
+| Vehicle channel | Outbound sessions from the vehicles (TLS with device certificates), signed commands with a sequence, event recording with acknowledgements, a vehicle simulator for integration tests |
 | OTA | Campaigns with target selection, batches (canary, staged rollout), scheduling, progress from vehicle reports, pause and rollback |
 | Remote diagnostics | SOVD sessions opened through the vehicle's outbound channel, request proxying, session recording, permissions and audit |
 | Console | Web console for engineers; the same operations as a REST API for agents |
@@ -22,7 +23,8 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 
 | Path | Content |
 | --- | --- |
-| `dispatch/` | Operation table, domain modules (`fleet.rkt`, `software.rkt`, `ed25519.rkt`), storage, HTTP adapters |
+| `dispatch/` | Operation table, domain modules (`fleet.rkt`, `software.rkt`, `channel.rkt`, `ed25519.rkt`), storage, HTTP adapters |
+| `dispatch/simulator.rkt` | A simulated vehicle used by the integration tests and by `dispatch simulate` |
 | `dispatch/web/` | Web console pages |
 | `test/` | Unit and integration tests |
 | `docs/` | Architecture, contracts with the vehicle, roadmap, agent rules |
@@ -34,12 +36,17 @@ Requirements: Racket 9 or later (the main distribution with `db` and `web-server
 ```bash
 raco test dispatch/ test/
 racket dispatch.rkt --help
-racket dispatch.rkt serve --port 8080 --db state/dispatch.db --packages-dir state/packages
+racket dispatch.rkt key create --output state/signing.key      # prints the public key for the vehicles
+racket dispatch.rkt serve --port 8080 --channel-port 8100 --db state/dispatch.db \
+  --packages-dir state/packages --signing-key state/signing.key
+racket dispatch.rkt command create --db state/dispatch.db --vehicle vehicle-1 --type check-update
+racket dispatch.rkt event list --db state/dispatch.db --vehicle vehicle-1
+racket dispatch.rkt simulate --port 8100 --vehicle-id vehicle-1 --public-key <64 hex digits>
 racket dispatch.rkt package register --db state/dispatch.db --packages-dir state/packages \
   --public-key <64 hex digits> build/radar-app/2.3.1
 ```
 
-`serve` prints the URL of the server as its first line; `GET /healthz` answers the backend and contract versions.
+`serve` prints the URL of the server and the port of the vehicle channel as its first line; `GET /healthz` answers the backend and contract versions. Without `--signing-key` commands stay queued; with `--tls-cert`, `--tls-key` and `--tls-ca` the channel requires device certificates. `simulate` connects as a vehicle and prints the commands it receives.
 
 ## Related repositories
 

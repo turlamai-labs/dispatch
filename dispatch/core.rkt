@@ -20,6 +20,7 @@
          racket/list
          racket/match
          racket/string
+         "channel.rkt"
          "fleet.rkt"
          "software.rkt"
          "store.rkt"
@@ -38,7 +39,9 @@
          roles
          role>=?
          fail
-         serve-stop)
+         serve-stop
+         current-signing-key
+         current-heartbeat-ms)
 
 ;; ---------------------------------------------------------------- version
 ;; Reports the backend and contract versions.
@@ -53,44 +56,66 @@
              'contract-version contract-version))))
 
 ;; ----------------------------------------------------------------- serve
-;; Starts the HTTP server with its storage.
+;; Starts the HTTP server and the vehicle channel with their storage.
 
 (define (directory? v)
   (and (string? v) (not (equal? (string-trim v) ""))))
+
+(define (port-number? v)
+  (and (exact-integer? v) (<= 0 v 65535)))
 
 (define serve-state #f)
 
 (define op-serve
   (operation
    'serve 'admin
-   (list (field 'port #t (lambda (v) (and (exact-integer? v) (<= 0 v 65535))) "integer" "TCP port of the HTTP server, 0 picks a free port")
+   (list (field 'port #t port-number? "integer" "TCP port of the HTTP server, 0 picks a free port")
          (field 'db #t directory? "string" "Path of the SQLite file, created when missing")
-         (field 'packages-dir #f directory? "string" "Directory holding the uploaded packages"))
-   "Open the database and serve HTTP until stopped."
-   (hasheq 'url "string")
+         (field 'channel-port #t port-number? "integer" "TCP port of the vehicle channel, 0 picks a free port")
+         (field 'packages-dir #f directory? "string" "Directory holding the uploaded packages")
+         (field 'signing-key #f directory? "string" "File holding the 64 hex digits of the seed commands are signed with")
+         (field 'heartbeat #f (lambda (v) (and (exact-integer? v) (<= 500 v 3600000))) "integer" "Heartbeat in milliseconds announced to the vehicles, 10000 by default")
+         (field 'tls-cert #f directory? "string" "Server certificate of the channel; turns the channel into TLS")
+         (field 'tls-key #f directory? "string" "Key of the server certificate")
+         (field 'tls-ca #f directory? "string" "CA that issued the device certificates; every client has to present one"))
+   "Open the database and serve HTTP and the vehicle channel until stopped."
+   (hasheq 'url "string" 'channel-port "integer")
    (lambda (input)
      (define packages (hash-ref input 'packages-dir #f))
      (when packages (make-directory* packages))
      (current-packages-dir packages)
-     (define store (open-store (hash-ref input 'db)))
-     (define server (start-web #:port (hash-ref input 'port)))
-     (set! serve-state (cons server store))
+     (define tls (map (lambda (k) (hash-ref input k #f)) '(tls-cert tls-key tls-ca)))
+     (unless (or (andmap values tls) (not (ormap values tls)))
+       (fail 'invalid-argument "tls-cert, tls-key and tls-ca go together"))
+     (define key (hash-ref input 'signing-key #f))
+     (current-signing-key (if key (read-signing-key key) #f))
+     (current-heartbeat-ms (hash-ref input 'heartbeat 10000))
+     (define store (open-store (hash-ref input (quote db))))
      (current-store store)
-     (hasheq 'url (web-server-url server)))))
+     (define server (start-web #:port (hash-ref input 'port)))
+     (define channel (start-channel #:port (hash-ref input 'channel-port)
+                                   #:tls-cert (first tls)
+                                   #:tls-key (second tls)
+                                   #:tls-ca (third tls)))
+     (set! serve-state (cons server (cons channel store)))
+     (hasheq 'url (web-server-url server)
+             'channel-port (channel-server-port channel)))))
 
 ;; Stops a running serve and closes its store.
 (define (serve-stop)
   (when serve-state
-    (match-define (cons server store) serve-state)
+    (match-define (cons server (cons channel store)) serve-state)
     (current-store #f)
     (current-packages-dir #f)
+    (current-signing-key #f)
     (web-stop server)
+    (channel-stop channel)
     (store-close store)
     (set! serve-state #f)))
 
 ;; The table. Order is the order of the documentation.
 (define (operations)
-  (list* op-version op-serve (append fleet-operations software-operations)))
+  (list* op-version op-serve (append fleet-operations software-operations channel-operations)))
 
 ;; Returns the operation of `name`, #f when there is none.
 (define (operation-of name)

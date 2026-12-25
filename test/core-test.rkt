@@ -93,11 +93,11 @@
 (check-exn #rx"unknown-operation" (lambda () (call "nope" (hash))))
 (check-exn #rx"permission-denied" (lambda () (call 'serve (hash) #:role 'operator)))
 (check-exn #rx"invalid-argument: field port is required"
-           (lambda () (call 'serve (hash 'db "x") #:role 'admin)))
+           (lambda () (call 'serve (hash 'channel-port 0 'db "x") #:role 'admin)))
 (check-exn #rx"invalid-argument: field port must be a integer"
-           (lambda () (call 'serve (hash 'port 70000 'db "x") #:role 'admin)))
+           (lambda () (call 'serve (hash 'port 70000 'channel-port 0 'db "x") #:role 'admin)))
 (check-exn #rx"invalid-argument: field db must be a string"
-           (lambda () (call 'serve (hash 'port 8080 'db 7) #:role 'admin)))
+           (lambda () (call 'serve (hash 'port 8080 'channel-port 0 'db 7) #:role 'admin)))
 
 (eprintf "stage: table")
 ;; The table prints as JSON for --help and the REST API.
@@ -106,7 +106,9 @@
 (check-equal? (map (lambda (o) (hash-ref o 'name)) (hash-ref table 'operations))
               (quote ("version" "serve" "vehicle-list" "vehicle-show" "vehicle-create"
                         "group-list" "group-show" "group-create"
-                        "package-list" "package-show" "package-register")))
+                        "package-list" "package-show" "package-register"
+                        "command-list" "command-show" "command-create" "command-cancel"
+                        "event-list" "session-list" "signing-key-create")))
 
 (eprintf "stage: tmp")
 ;; serve: the database is created with the current schema, the packages
@@ -114,9 +116,10 @@
 (define db-path (build-path tmp "state" "dispatch.db"))
 (define packages (build-path tmp "packages"))
 (eprintf "stage: serve")
-(define result (call (quote serve) (hash 'port 0 'db (path->string db-path) 'packages-dir (path->string packages))
+(define result (call (quote serve) (hash 'port 0 'channel-port 0 'db (path->string db-path) 'packages-dir (path->string packages))
                      #:role 'admin))
 (check-true (string-prefix? (hash-ref result 'url) "http://127.0.0.1:"))
+(check-true (exact-positive-integer? (hash-ref result 'channel-port)))
 (check-true (file-exists? db-path))
 (check-true (directory-exists? packages))
 
@@ -157,5 +160,5 @@
 
 ;; Opening the same database again finds the schema version written before.
 (define store (open-store db-path))
-(check-equal? (store-schema-version store) 3)
+(check-equal? (store-schema-version store) 4)
 (store-close store)
