@@ -90,7 +90,8 @@
 ;; directory exists and the health check answers both versions.
 (define db-path (build-path tmp "state" "dispatch.db"))
 (define packages (build-path tmp "packages"))
-(define result (call 'serve (hash 'port 0 'db (path->string db-path) 'packages-dir (path->string packages))
+(displayln "stage: serve")
+(define result (call (quote serve) (hash 'port 0 'db (path->string db-path) 'packages-dir (path->string packages))
                      #:role 'admin))
 (check-true (string-prefix? (hash-ref result 'url) "http://127.0.0.1:"))
 (check-true (file-exists? db-path))
@@ -112,6 +113,7 @@
     (fail (format "no answer from ~a within 10 s" url)))
   (unbox box))
 
+(displayln "stage: health check")
 (define health (get-json (string-append (hash-ref result 'url) "healthz")))
 (check-equal? (hash-ref health 'backend) dispatch-version)
 (check-equal? (hash-ref health 'contract-version) contract-version)
@@ -119,7 +121,9 @@
 ;; An unknown path answers 404 with a JSON body.
 (check-equal? (get-json (string-append (hash-ref result 'url) "nothing")) (hasheq 'error "not-found"))
 
+(displayln "stage: stop")
 (serve-stop)
+(displayln "stage: stopped")
 
 ;; Opening the same database again finds the schema version written before.
 (define store (open-store db-path))
