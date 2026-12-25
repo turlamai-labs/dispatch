@@ -110,7 +110,9 @@
                         "command-list" "command-show" "command-create" "command-cancel"
                         "event-list" "session-list" "signing-key-create"
                         "campaign-list" "campaign-show" "campaign-create" "campaign-start" "campaign-advance"
-                        "campaign-pause" "campaign-resume" "campaign-cancel" "campaign-rollback")))
+                        "campaign-pause" "campaign-resume" "campaign-cancel" "campaign-rollback"
+                        "diag-session-create" "diag-session-list" "diag-session-show" "diag-session-close"
+                        "diag-request-create" "diag-request-show")))
 
 (eprintf "stage: tmp")
 ;; serve: the database is created with the current schema, the packages
@@ -162,5 +164,5 @@
 
 ;; Opening the same database again finds the schema version written before.
 (define store (open-store db-path))
-(check-equal? (store-schema-version store) 5)
+(check-equal? (store-schema-version store) 6)
 (store-close store)

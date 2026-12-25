@@ -46,6 +46,12 @@
 | `campaign-resume` | `campaign-id`（必填） | `campaign-id`、`state`（`releasing`） | operator |
 | `campaign-cancel` | `campaign-id`（必填） | `campaign-id`、`state`（`cancelled`）、`aborted`；未结算的车辆置 `aborted`，排队中的指令置 `cancelled`；`done`、`rolled-back`、`cancelled` 的活动报 `conflict` | operator |
 | `campaign-rollback` | `campaign-id`（必填） | `campaign-id`、`state`（`rolling-back`，无车需要回退时直接 `rolled-back`）、`rolling-back`；`installed`、`pending-confirm` 的车下发 `revert`，车端回报后活动转 `rolled-back` | operator |
+| `diag-session-create` | `vehicle-id`（必填，已登记的车）、`engineer`（必填，1–64 字符）、`mode`（必填，`read-only` 或 `read-write`）、`resources`（必填，1–32 个绝对路径前缀，如 `/vehicle/apps/radar`） | `session-id`、`state`（`opening`）；车端回 `session-opened` 后转 `open`。同一辆车同时只能有一个 `opening`/`open` 会话（`conflict`）；`read-write` 需要 admin | operator |
+| `diag-session-list` | `vehicle-id`（可选）、`state`（可选，`opening`、`open`、`closed`、`failed`） | `sessions`：最新在前，至多 500 条；每条的 `session-id`、`vehicle-id`、`mode`、`resources`、`state`、`engineer`、`created`、`opened`（有则给出）、`closed`、`detail` | read |
+| `diag-session-show` | `session-id`（必填） | `session`（同上）、`requests`：该会话的请求，每条的 `request-id`、`session-id`、`method`、`path`、`body`（有则给出）、`state`、`status`（已答或有失败码时给出）、`response`（有则给出）、`detail`、`created`、`answered` | read |
+| `diag-session-close` | `session-id`（必填） | `session-id`、`state`（`closed`）；会话立即结束，排队中的请求置 `failed`、未下发的指令置 `cancelled`，并向车端排 `close-session`；非 `opening`/`open` 报 `conflict` | operator |
+| `diag-request-create` | `session-id`（必填，`open` 的会话）、`method`（必填，GET、POST、PUT、PATCH、DELETE）、`path`（必填，绝对路径，可带查询串，至多 256 字符）、`body`（可选，至多 4 KiB 的文本） | `request-id`、`state`（`queued`，下发后 `sent`，车端回答后 `answered` 或 `failed`）；`path` 不在会话资源内，或 `read-only` 会话发非 GET 请求报 `permission-denied` | operator |
+| `diag-request-show` | `request-id`（必填） | `request`：一条请求，字段同 `diag-session-show` 的 `requests` | read |
 
 ## 错误码
 

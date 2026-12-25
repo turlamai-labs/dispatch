@@ -23,6 +23,7 @@
          "channel.rkt"
          "fleet.rkt"
          "ota.rkt"
+         "rdiag.rkt"
          "software.rkt"
          "store.rkt"
          (rename-in "table.rkt" [call run-operation] [table->jsexpr table-description])
@@ -101,11 +102,12 @@
                                  (if (regexp-match? #rx"/$" (hash-ref input 'download-base (web-server-url server)))
                                      "" "/")))
      (current-download-base base)
-     ;; The OTA module follows the events of the channel; the session
+     ;; The OTA and diagnostic modules follow the events of the channel; the session
      ;; threads inherit these parameters.
      (define channel
-       (parameterize ([current-event-hook ota-event!]
-                       [current-hello-hook ota-vehicle-online!])
+       (parameterize ([current-event-hook (compose-event-hooks ota-event! rdiag-event!)]
+                       [current-hello-hook ota-vehicle-online!]
+                       [current-command-sent-hook rdiag-sent!])
          (start-channel #:port (hash-ref input 'channel-port)
                         #:tls-cert (first tls)
                         #:tls-key (second tls)
@@ -128,7 +130,7 @@
 
 ;; The table. Order is the order of the documentation.
 (define (operations)
-  (list* op-version op-serve (append fleet-operations software-operations channel-operations ota-operations)))
+  (list* op-version op-serve (append fleet-operations software-operations channel-operations ota-operations rdiag-operations)))
 
 ;; Returns the operation of `name`, #f when there is none.
 (define (operation-of name)
@@ -141,3 +143,12 @@
 ;; Runs one operation of the table for `role`.
 (define (call name input #:role [role 'read])
   (run-operation (operations) name input #:role role))
+
+;; One event hook that runs every module hook in turn; a hook that fails
+;; is logged by the channel and does not stop the others.
+(define (compose-event-hooks . hooks)
+  (lambda (vehicle-id type payload)
+    (for ([hook (in-list hooks)])
+      (with-handlers ([exn:fail? (lambda (e)
+                                   (log-error "dispatch: event hook failed: ~a" (exn-message e)))])
+        (hook vehicle-id type payload)))))

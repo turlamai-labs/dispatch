@@ -47,6 +47,7 @@
          current-heartbeat-ms
          current-event-hook
          current-hello-hook
+         current-command-sent-hook
          channel-operations
          channel-command!
          channel-wake!
@@ -71,6 +72,10 @@
 ;; recorded, the vehicle does not have to send it again.
 (define current-event-hook (make-parameter #f))
 (define current-hello-hook (make-parameter #f))
+
+;; Called with the vehicle id, the type and the payload of a command
+;; right after it was written to the vehicle. #f when no module listens.
+(define current-command-sent-hook (make-parameter #f))
 
 (define (run-hook hook what . args)
   (when hook
@@ -252,7 +257,9 @@
       ;; their number.
       (query-exec conn
         "UPDATE command SET state = 'sent', sequence = $1, sent = $2 WHERE command_id = $3"
-        sequence (now-iso) command-id))))
+        sequence (now-iso) command-id)
+      (run-hook (current-command-sent-hook) "command sent"
+                (session-vehicle-id s) type (string->jsexpr payload)))))
 
 ;; Whether the software list of a hello or a software report has the
 ;; shape of contract section 3.

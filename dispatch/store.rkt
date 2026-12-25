@@ -34,7 +34,7 @@
 
 ;; Schema version written by this release. Bump it with every schema change
 ;; and add the matching step to `schema-steps`.
-(define current-schema-version 5)
+(define current-schema-version 6)
 
 ;; Step 1: the metadata table and the audit trail.
 (define (schema-step-1 conn)
@@ -201,9 +201,43 @@
     "CREATE INDEX assignment_campaign ON assignment (campaign_id, state)")
   (query-exec conn
     "CREATE INDEX assignment_vehicle ON assignment (vehicle_id, state)"))
+;; Schema step 6: the remote diagnostic sessions and their requests.
+(define (schema-step-6 conn)
+  (query-exec conn
+    "CREATE TABLE diag_session (
+       session_id TEXT PRIMARY KEY,
+       vehicle_id TEXT NOT NULL,
+       mode TEXT NOT NULL,
+       resources TEXT NOT NULL,
+       state TEXT NOT NULL,
+       engineer TEXT NOT NULL,
+       created TEXT NOT NULL,
+       opened TEXT,
+       closed TEXT,
+       detail TEXT,
+       FOREIGN KEY (vehicle_id) REFERENCES vehicle(vehicle_id) ON DELETE CASCADE)")
+  (query-exec conn
+    "CREATE INDEX diag_session_vehicle ON diag_session (vehicle_id, state)")
+  (query-exec conn
+    "CREATE TABLE diag_request (
+       request_id TEXT PRIMARY KEY,
+       session_id TEXT NOT NULL,
+       method TEXT NOT NULL,
+       path TEXT NOT NULL,
+       body TEXT,
+       state TEXT NOT NULL,
+       status INTEGER,
+       response TEXT,
+       detail TEXT,
+       created TEXT NOT NULL,
+       answered TEXT,
+       FOREIGN KEY (session_id) REFERENCES diag_session(session_id) ON DELETE CASCADE)")
+  (query-exec conn
+    "CREATE INDEX diag_request_session ON diag_request (session_id, created)"))
+
 
 ;; The schema steps in order; step n brings the schema from version n-1 to n.
-(define schema-steps (vector schema-step-1 schema-step-2 schema-step-3 schema-step-4 schema-step-5))
+(define schema-steps (vector schema-step-1 schema-step-2 schema-step-3 schema-step-4 schema-step-5 schema-step-6))
 
 ;; Runs the schema steps from `from` (exclusive) to `to` (inclusive).
 (define (apply-steps conn from to)

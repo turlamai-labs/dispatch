@@ -23,7 +23,7 @@
 
 | 路径 | 内容 |
 | --- | --- |
-| `dispatch/` | 操作表、领域模块（`fleet.rkt`、`software.rkt`、`channel.rkt`、`ed25519.rkt`）、存储、HTTP 适配 |
+| `dispatch/` | 操作表、领域模块（`fleet.rkt`、`software.rkt`、`channel.rkt`、`ota.rkt`、`rdiag.rkt`、`ed25519.rkt`）、存储、HTTP 适配 |
 | `dispatch/simulator.rkt` | 车端模拟器，集成测试和 `dispatch simulate` 使用 |
 | `dispatch/web/` | Web 控制台页面 |
 | `dispatch/api/` | REST API（JSON），与操作表同源 |
@@ -49,9 +49,11 @@ racket dispatch.rkt campaign create --db state/dispatch.db --name radar-231 \
   --software-id com.example.radar-app --version 2.3.1 \
   --batches "[{\"name\":\"canary\",\"ratio\":50},{\"name\":\"full\",\"ratio\":100}]"
 racket dispatch.rkt campaign start --db state/dispatch.db <campaign-id>
+racket dispatch.rkt diag session create --db state/dispatch.db --vehicle vehicle-1 --engineer ren.ji --resource /vehicle/apps/radar
+racket dispatch.rkt diag request create --db state/dispatch.db --session <session-id> /vehicle/apps/radar/faults
 ```
 
-`serve` 的第一行输出是服务地址和车端通道端口；`GET /healthz` 返回后端版本与契约版本。没有 `--signing-key` 时指令只排队不下发；给了 `--tls-cert`、`--tls-key`、`--tls-ca` 时通道要求车端设备证书。`simulate` 以一辆车的身份连上后端，打印收到的指令。活动按批次把兼容硬件的车逐一指派：`campaign advance` 在当前批次全部安装完成后放出下一批，`campaign show` 列出批次和每辆车的进度，`campaign rollback` 让已安装的车回退。车端从同一服务的 `GET /packages/<software-id>/<version>/<image>` 下载镜像（`--download-base` 可改基址）。
+`serve` 的第一行输出是服务地址和车端通道端口；`GET /healthz` 返回后端版本与契约版本。没有 `--signing-key` 时指令只排队不下发；给了 `--tls-cert`、`--tls-key`、`--tls-ca` 时通道要求车端设备证书。`simulate` 以一辆车的身份连上后端，打印收到的指令。远程诊断会话为一台车向一位工程师开放 SOVD 服务：`diag request create` 发一条请求，状态变 `answered` 后用 `diag request show` 读记录的回答。活动按批次把兼容硬件的车逐一指派：`campaign advance` 在当前批次全部安装完成后放出下一批，`campaign show` 列出批次和每辆车的进度，`campaign rollback` 让已安装的车回退。车端从同一服务的 `GET /packages/<software-id>/<version>/<image>` 下载镜像（`--download-base` 可改基址）。
 
 ## 相关仓库
 
