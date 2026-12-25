@@ -15,6 +15,7 @@
          racket/contract
          racket/match
          web-server/http
+         web-server/http/response
          web-server/web-server
          "version.rkt")
 
@@ -45,6 +46,12 @@
                                (response/jsexpr #:code 500 (hasheq 'error "internal")))])
     (route req)))
 
+;; serve takes a raw dispatcher: it only hands over the connection and the
+;; request, the response has to be written by this side. The method is passed
+;; along so that HEAD answers the headers without a body.
+(define (serve-request conn req)
+  (output-response/method conn (handle req) (request-method req)))
+
 ;; Starts the HTTP server on `port` (0 picks a free port) and returns the
 ;; handle. The server runs in its own custodian until web-stop is called.
 (define (start-web #:port port)
@@ -54,7 +61,7 @@
     (parameterize ([current-custodian custodian])
       (serve #:port port
              #:confirmation-channel confirmation
-             #:dispatch (lambda (conn req) (handle req)))))
+             #:dispatch serve-request)))
   (define actual (async-channel-get confirmation))
   (web-server (format "http://127.0.0.1:~a/" actual)
               (lambda ()
