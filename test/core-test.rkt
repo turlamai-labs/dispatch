@@ -1,0 +1,127 @@
+; test/core-test.rkt
+;
+; Table-level tests: every operation of the table is documented, roles and
+; inputs are checked before an operation runs, version reports the right
+; numbers, serve opens the database and answers the health check.
+
+#lang racket/base
+
+(require json
+         net/url
+         racket/file
+         racket/list
+         racket/path
+         racket/string
+         rackunit
+         "../dispatch/core.rkt"
+         "../dispatch/main.rkt"
+         "../dispatch/store.rkt"
+         "../dispatch/version.rkt")
+
+;; The repository root: the first directory up from the current one that
+;; holds dispatch/core.rkt, so the suite runs from the root or from test/.
+(define (root)
+  (let loop ([dir (path->complete-path (current-directory))])
+    (if (file-exists? (build-path dir "dispatch" "core.rkt"))
+        dir
+        (loop (path-only dir)))))
+
+(define tmp (make-temporary-file "dispatch-test-~a"))
+(delete-file tmp)
+(make-directory tmp)
+
+;; Reads the operation table of docs/agent.md: rows "| `name` | ... | role |".
+(define (documented-rows)
+  (for/list ([line (in-list (file->lines (build-path (root) "docs" "agent.md")))]
+            #:when (regexp-match? #px"^\\| `[a-z-]+` \\|" line))
+    (map string-trim (string-split line "|"))))
+
+(define (documented-name row)
+  (string-trim (second row) "`"))
+
+(define (documented-role row)
+  (list-ref row (- (length row) 2)))
+
+;; The documented table lists exactly the operations of the code, with the
+;; same roles and the same input fields.
+(check-equal? (map documented-name (documented-rows))
+              (map (compose symbol->string operation-name) (operations)))
+(for ([row (in-list (documented-rows))]
+      [op (in-list (operations))])
+  (check-equal? (documented-role row) (symbol->string (operation-role op)))
+  (for ([f (in-list (operation-input op))])
+    (check-true (regexp-match? (regexp (format "`~a`" (field-name f))) (third row))
+                (format "field ~a of ~a is not documented" (field-name f) (operation-name op)))))
+
+;; Every operation documents the shared error codes.
+(for ([op (in-list (operations))])
+  (define errors (hash-ref (operation->jsexpr op) 'errors))
+  (for ([code (in-list '("unknown-operation" "permission-denied" "invalid-argument" "internal"))])
+    (check-true (member code errors))))
+
+;; Roles are ordered; an unknown role satisfies nothing.
+(check-true (role>=? 'admin 'read))
+(check-true (role>=? 'operator 'read))
+(check-false (role>=? 'read 'admin))
+(check-false (role>=? 'nobody 'read))
+
+;; version: the numbers of version.rkt, open to the weakest role.
+(define v (call "version" (hash) #:role 'read))
+(check-equal? (hash-ref v 'version) dispatch-version)
+(check-equal? (hash-ref v 'contract-version) contract-version)
+
+;; Error codes: unknown operation, weak role, missing and mistyped input.
+(check-exn #rx"^unknown-operation" (lambda () (call "nope" (hash))))
+(check-exn #rx"^permission-denied" (lambda () (call 'serve (hash) #:role 'operator)))
+(check-exn #rx"^invalid-argument: field port is required"
+           (lambda () (call 'serve (hash 'db "x") #:role 'admin)))
+(check-exn #rx"^invalid-argument: field port must be a integer"
+           (lambda () (call 'serve (hash 'port 0 'db "x") #:role 'admin)))
+(check-exn #rx"^invalid-argument: field db must be a string"
+           (lambda () (call 'serve (hash 'port 8080 'db 7) #:role 'admin)))
+
+;; The table prints as JSON for --help and the REST API.
+(define table (string->jsexpr (jsexpr->string (table->jsexpr))))
+(check-equal? (hash-ref table 'roles) '("read" "operator" "admin"))
+(check-equal? (map (lambda (o) (hash-ref o 'name)) (hash-ref table 'operations))
+              '("version" "serve"))
+
+;; serve: the database is created with the current schema, the packages
+;; directory exists and the health check answers both versions.
+(define db-path (build-path tmp "state" "dispatch.db"))
+(define packages (build-path tmp "packages"))
+(define result (call 'serve (hash 'port 0 'db (path->string db-path) 'packages-dir (path->string packages))
+                     #:role 'admin))
+(check-true (string-prefix? (hash-ref result 'url) "http://127.0.0.1:"))
+(check-true (file-exists? db-path))
+(check-true (directory-exists? packages))
+
+;; Reads a JSON body from `url` with a time limit, so that a server that
+;; never answers fails the test instead of hanging it.
+(define (get-json url)
+  (define box (box 'pending))
+  (define client (thread (lambda ()
+                           (with-handlers ([exn:fail? (lambda (e) (set-box! box (exn-message e)))])
+                             (set-box! box (read-json (get-impure-port (string->url url))))))))
+  (let wait ([guard 0])
+    (when (and (eq? (unbox box) 'pending) (< guard 100))
+      (sleep 0.1)
+      (wait (add1 guard))))
+  (when (eq? (unbox box) 'pending)
+    (kill-thread client)
+    (fail (format "no answer from ~a within 10 s" url)))
+  (unbox box))
+
+(define health (get-json (string-append (hash-ref result 'url) "healthz")))
+(check-equal? (hash-ref health 'backend) dispatch-version)
+(check-equal? (hash-ref health 'contract-version) contract-version)
+
+;; An unknown path answers 404 with a JSON body.
+(check-equal? (get-json (string-append (hash-ref result 'url) "nothing")) (hasheq 'error "not-found"))
+
+(serve-stop)
+
+;; Opening the same database again finds the schema version written before.
+(define store (open-store db-path))
+(check-equal? (store-schema-version store) 1)
+(store-close store)
