@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-kit-id="dispatch">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dispatch — 开源车规软件更新后端</title>
+    <meta name="description" content="Dispatch 是开源的车规后端：登记车辆与软件包，分批灰度发布 OTA 活动，经车辆主动连出的加密通道转发远程诊断（SOVD）请求。Racket 实现，带网页控制台和给 agent 的 JSON REST API。">
+    <link rel="canonical" href="https://dispatch.jrtx.site/">
+    <meta name="theme-color" content="#D97757">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Dispatch">
+    <meta property="og:title" content="Dispatch — 开源车规软件更新后端">
+    <meta property="og:description" content="登记软件包、分批灰度发布、转发 SOVD 远程诊断的车规后端。Racket 实现，Apache-2.0。">
+    <meta property="og:url" content="https://dispatch.jrtx.site/">
+    <meta name="twitter:card" content="summary">
+
+    <script>
+        (function () {
+            var t;
+            try { t = localStorage.getItem('dispatch-theme'); } catch (e) { }
+            if (t !== 'dark' && t !== 'light') {
+                t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            }
+            document.documentElement.dataset.theme = t;
+        })();
+    </script>
+
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23D97757'/%3E%3Cpath d='M4 12h13M12 6l6 6-6 6' stroke='%23fff' stroke-width='1.8' fill='none'/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="family.css">
+    <link rel="stylesheet" href="site.css">
+    <link rel="preload" href="fonts/newsreader-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="family.js" defer></script>
+</head>
+
+<body>
+    <header class="kit-nav">
+        <div class="kit-container kit-nav-inner">
+            <a class="kit-brand" href="/">
+                <svg class="kit-brand-mark" viewBox="0 0 24 24" fill="var(--kit-accent)"><rect width="24" height="24" rx="6" /></svg>
+                <span data-i18n="nav.brand">Dispatch</span>
+            </a>
+            <nav class="kit-nav-links">
+                <a href="#areas" data-i18n="nav.areas">功能</a>
+                <a href="#channel" data-i18n="nav.channel">车辆通道</a>
+                <a href="#status" data-i18n="nav.status">当前状态</a>
+                <a href="#start" data-i18n="nav.start">开始使用</a>
+                <a href="https://github.com/turlamai-labs/dispatch" data-i18n="nav.github">GitHub</a>
+            </nav>
+            <div class="kit-nav-actions">
+                <div class="kit-lang">
+                    <button class="kit-lang-btn" type="button" aria-haspopup="true" aria-expanded="false">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.2" /><path d="M1.8 8h12.4M8 1.8c-4.6 4-4.6 8.4 0 12.4 4.6-4 4.6-8.4 0-12.4z" /></svg>
+                        <span class="kit-lang-current">简体中文</span>
+                    </button>
+                    <ul class="kit-lang-menu">
+                        <li><button type="button" data-kit-lang="zh">简体中文</button></li>
+                        <li><button type="button" data-kit-lang="en">English</button></li>
+                    </ul>
+                </div>
+                <button class="kit-icon-btn kit-theme-toggle" type="button" aria-pressed="false" aria-label="Theme">
+                    <svg class="kit-icon-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="10" cy="10" r="4" /><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6L16 16M16 4l-1.4 1.4M5.4 14.6L4 16" /></svg>
+                    <svg class="kit-icon-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z" /></svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="kit-hero">
+            <div class="kit-container">
+                <span class="kit-eyebrow" data-i18n="hero.eyebrow">车规软件更新后端 · Racket · Apache-2.0</span>
+                <h1><span data-i18n="hero.h1a">把签过名的软件包</span> <span class="kit-accent-word" data-i18n="hero.h1b">有控制地送到每一辆车。</span></h1>
+                <p class="kit-lead" data-i18n="hero.lead">Dispatch 是车规软件的后端：登记车辆和软件包，按批次灰度推进 OTA 活动，并通过车辆主动连出的加密通道转发远程诊断（SOVD）请求。它用 Racket 写成，工程师用网页控制台，agent 用 JSON REST API，两者调用的是同一张操作表。</p>
+                <div class="kit-btn-row">
+                    <a class="kit-btn kit-btn--primary" href="https://github.com/turlamai-labs/dispatch">
+                        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 4.5L2.5 10 7 15.5M13 4.5l4.5 5.5-4.5 5.5" /></svg>
+                        <span data-i18n="hero.cta-primary">在 GitHub 查看源码</span>
+                    </a>
+                    <a class="kit-btn kit-btn--secondary" href="#start" data-i18n="hero.cta-secondary">启动后端并模拟一辆车</a>
+                </div>
+                <p class="kit-hero-meta"><span class="kit-badge" data-i18n="hero.badge">阶段 1 进行中 · 车队、软件包与活动流程已完成 · 尚未达到量产要求</span></p>
+            </div>
+        </section>
+
+        <section class="kit-section kit-section--tight" aria-labelledby="story-title">
+            <div class="kit-container kit-story">
+                <div>
+                    <h2 class="kit-h2" id="story-title" data-i18n="story.title">先小批量试装，确认无误后再推向全部车辆。</h2>
+                    <p class="kit-lead" data-i18n="story.lead">活动按批次分配兼容的车辆，每批全部安装完成后才释放下一批。活动可以暂停，也可以回滚已安装的车辆。</p>
+                    <dl class="kit-facts">
+                        <dt data-i18n="story.fact.language">语言</dt>
+                        <dd>Racket</dd>
+                        <dt data-i18n="story.fact.requires">运行要求</dt>
+                        <dd data-i18n="story.fact.requires.v">Racket 9 或更高版本（含 db 与 web-server）</dd>
+                        <dt data-i18n="story.fact.license">许可</dt>
+                        <dd>Apache-2.0</dd>
+                        <dt data-i18n="story.fact.packages">软件包</dt>
+                        <dd data-i18n="story.fact.packages.v">由 machining 构建并签名，后端校验后分发</dd>
+                    </dl>
+                </div>
+                <figure class="kit-showcase">
+                    <div class="kit-showcase-media kit-term">
+                        <pre><code>racket dispatch.rkt campaign create --db state/dispatch.db \
+  --name radar-231 --software-id com.example.radar-app --version 2.3.1 \
+  --batches '[{"name":"canary","ratio":50},{"name":"full","ratio":100}]'
+racket dispatch.rkt campaign start --db state/dispatch.db &lt;campaign-id&gt;
+racket dispatch.rkt campaign advance --db state/dispatch.db &lt;campaign-id&gt;
+racket dispatch.rkt campaign show --db state/dispatch.db &lt;campaign-id&gt;</code></pre>
+                    </div>
+                    <figcaption data-i18n="story.caption">创建活动、启动、释放下一批并查看进度的命令。</figcaption>
+                </figure>
+            </div>
+        </section>
+
+        <section class="kit-section" id="areas">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="areas.kicker">功能</span>
+                <h2 class="kit-h2" data-i18n="areas.title">车辆、软件、更新和远程诊断，放在同一个后端里。</h2>
+                <div class="kit-grid kit-grid--2" style="margin-top: 44px;">
+                    <div class="kit-card">
+                        <h3 data-i18n="areas.a1.title">车队</h3>
+                        <p data-i18n="areas.a1.body">车辆登记（VIN、硬件、当前软件版本、设备证书）、车辆组和筛选条件。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="areas.a2.title">软件</h3>
+                        <p data-i18n="areas.a2.body">接收 machining 构建的软件包，校验签名，记录版本和兼容性信息并存储。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="areas.a3.title">OTA 活动</h3>
+                        <p data-i18n="areas.a3.body">选择目标，按批次灰度发布（金丝雀、分阶段推广），支持定时、按车辆上报统计进度、暂停和回滚。</p>
+                    </div>
+                    <div class="kit-card">
+                        <h3 data-i18n="areas.a4.title">远程诊断</h3>
+                        <p data-i18n="areas.a4.body">经车辆的主动连出通道打开 SOVD（ISO 17978）会话，转发请求、记录会话，并带权限和审计。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="kit-section kit-section--alt" id="channel">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="channel.kicker">车辆通道</span>
+                <h2 class="kit-h2" data-i18n="channel.title">车辆主动连出，后端不发起到车辆的连接。</h2>
+                <p class="kit-lead" data-i18n="channel.lead">车辆向后端建立会话，通道可用 TLS 加设备证书保护。后端下发的命令经过签名并带序号，车辆回报的事件被记录并确认。仓库里附带一个模拟车辆，用于集成测试，也可以在接入真实车端之前先联调。</p>
+            </div>
+        </section>
+
+        <section class="kit-section" id="status">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="status.kicker">当前状态</span>
+                <h2 class="kit-h2" data-i18n="status.title">操作表、命令行、车队和软件包已完成，其余部分按路线推进。</h2>
+                <p class="kit-lead" data-i18n="status.lead">车端与之对接的是 powertrain 的 Ota、Connectivity 和 Sovd 模块；chassis 通过 powertrain 的 Ucm 刷写。</p>
+                <p class="kit-text-3" style="margin-top: 28px;"><a href="https://github.com/turlamai-labs/dispatch/blob/main/docs/roadmap.md" data-i18n="status.link">查看完整路线 →</a></p>
+            </div>
+        </section>
+
+        <section class="kit-section kit-section--alt" id="start">
+            <div class="kit-container">
+                <span class="kit-kicker" data-i18n="start.kicker">开始使用</span>
+                <h2 class="kit-h2" data-i18n="start.title">三步上手。</h2>
+                <div class="kit-steps" style="margin-top: 44px;">
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s1.title">运行测试</h3>
+                        <p data-i18n="start.s1.body">需要 Racket 9 或更高版本。克隆仓库后运行 raco test dispatch/ test/。</p>
+                    </div>
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s2.title">启动后端</h3>
+                        <p data-i18n="start.s2.body">创建签名密钥，用 serve 启动服务和车辆通道，再用 simulate 连入一辆模拟车辆。</p>
+                    </div>
+                    <div class="kit-step">
+                        <h3 data-i18n="start.s3.title">发出第一条命令</h3>
+                        <p data-i18n="start.s3.body">用 command create 向模拟车辆下发命令，用 event list 查看它回传的事件；网页控制台在 /console。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="kit-footer">
+        <div class="kit-container">
+            <div class="kit-footer-grid">
+                <div>
+                    <a class="kit-brand" href="/">
+                        <svg class="kit-brand-mark" viewBox="0 0 24 24" fill="var(--kit-accent)"><rect width="24" height="24" rx="6" /></svg>
+                        <span data-i18n="nav.brand">Dispatch</span>
+                    </a>
+                    <p class="kit-footer-tagline" data-i18n="footer.tagline">有控制地把软件包送到每一辆车。</p>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.product">产品</h4>
+                    <ul>
+                        <li><a href="#areas" data-i18n="nav.areas">功能</a></li>
+                        <li><a href="#status" data-i18n="nav.status">当前状态</a></li>
+                        <li><a href="https://github.com/turlamai-labs/dispatch/blob/main/docs/roadmap.md" data-i18n="footer.roadmap">路线</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.family">家族</h4>
+                    <ul>
+                        <li><a href="https://jrtx.site/" data-i18n="footer.portal">全部产品</a></li>
+                        <li><a href="https://github.com/turlamai-labs/chassis">Chassis</a></li>
+                        <li><a href="https://github.com/turlamai-labs/powertrain">Powertrain</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 data-i18n="footer.legal">条款</h4>
+                    <ul>
+                        <li><a href="https://github.com/turlamai-labs/dispatch/blob/main/LICENSE" data-i18n="footer.license">许可协议</a></li>
+                        <li><a href="https://github.com/turlamai-labs/dispatch" data-i18n="nav.github">GitHub</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="kit-footer-bottom">
+                <span data-i18n="footer.copyright">© 2026 TurLamAI · 图兰智</span>
+                <span class="kit-mono">site-kit v1.2.0</span>
+            </div>
+        </div>
+    </footer>
+
+    <script type="application/json" id="kit-i18n">{
+  "zh": {
+    "nav.brand": "Dispatch",
+    "nav.areas": "功能",
+    "nav.channel": "车辆通道",
+    "nav.status": "当前状态",
+    "nav.start": "开始使用",
+    "nav.github": "GitHub",
+    "hero.eyebrow": "车规软件更新后端 · Racket · Apache-2.0",
+    "hero.h1a": "把签过名的软件包",
+    "hero.h1b": "有控制地送到每一辆车。",
+    "hero.lead": "Dispatch 是车规软件的后端：登记车辆和软件包，按批次灰度推进 OTA 活动，并通过车辆主动连出的加密通道转发远程诊断（SOVD）请求。它用 Racket 写成，工程师用网页控制台，agent 用 JSON REST API，两者调用的是同一张操作表。",
+    "hero.cta-primary": "在 GitHub 查看源码",
+    "hero.cta-secondary": "启动后端并模拟一辆车",
+    "hero.badge": "阶段 1 进行中 · 车队、软件包与活动流程已完成 · 尚未达到量产要求",
+    "story.title": "先小批量试装，确认无误后再推向全部车辆。",
+    "story.lead": "活动按批次分配兼容的车辆，每批全部安装完成后才释放下一批。活动可以暂停，也可以回滚已安装的车辆。",
+    "story.caption": "创建活动、启动、释放下一批并查看进度的命令。",
+    "story.fact.language": "语言",
+    "story.fact.requires": "运行要求",
+    "story.fact.requires.v": "Racket 9 或更高版本（含 db 与 web-server）",
+    "story.fact.license": "许可",
+    "story.fact.packages": "软件包",
+    "story.fact.packages.v": "由 machining 构建并签名，后端校验后分发",
+    "areas.kicker": "功能",
+    "areas.title": "车辆、软件、更新和远程诊断，放在同一个后端里。",
+    "areas.a1.title": "车队",
+    "areas.a1.body": "车辆登记（VIN、硬件、当前软件版本、设备证书）、车辆组和筛选条件。",
+    "areas.a2.title": "软件",
+    "areas.a2.body": "接收 machining 构建的软件包，校验签名，记录版本和兼容性信息并存储。",
+    "areas.a3.title": "OTA 活动",
+    "areas.a3.body": "选择目标，按批次灰度发布（金丝雀、分阶段推广），支持定时、按车辆上报统计进度、暂停和回滚。",
+    "areas.a4.title": "远程诊断",
+    "areas.a4.body": "经车辆的主动连出通道打开 SOVD（ISO 17978）会话，转发请求、记录会话，并带权限和审计。",
+    "channel.kicker": "车辆通道",
+    "channel.title": "车辆主动连出，后端不发起到车辆的连接。",
+    "channel.lead": "车辆向后端建立会话，通道可用 TLS 加设备证书保护。后端下发的命令经过签名并带序号，车辆回报的事件被记录并确认。仓库里附带一个模拟车辆，用于集成测试，也可以在接入真实车端之前先联调。",
+    "status.kicker": "当前状态",
+    "status.title": "操作表、命令行、车队和软件包已完成，其余部分按路线推进。",
+    "status.lead": "车端与之对接的是 powertrain 的 Ota、Connectivity 和 Sovd 模块；chassis 通过 powertrain 的 Ucm 刷写。",
+    "status.link": "查看完整路线 →",
+    "start.kicker": "开始使用",
+    "start.title": "三步上手。",
+    "start.s1.title": "运行测试",
+    "start.s1.body": "需要 Racket 9 或更高版本。克隆仓库后运行 raco test dispatch/ test/。",
+    "start.s2.title": "启动后端",
+    "start.s2.body": "创建签名密钥，用 serve 启动服务和车辆通道，再用 simulate 连入一辆模拟车辆。",
+    "start.s3.title": "发出第一条命令",
+    "start.s3.body": "用 command create 向模拟车辆下发命令，用 event list 查看它回传的事件；网页控制台在 /console。",
+    "footer.tagline": "有控制地把软件包送到每一辆车。",
+    "footer.product": "产品",
+    "footer.family": "家族",
+    "footer.legal": "条款",
+    "footer.roadmap": "路线",
+    "footer.portal": "全部产品",
+    "footer.license": "许可协议",
+    "footer.copyright": "© 2026 TurLamAI · 图兰智"
+  },
+  "en": {
+    "nav.brand": "Dispatch",
+    "nav.areas": "Areas",
+    "nav.channel": "Vehicle channel",
+    "nav.status": "Status",
+    "nav.start": "Get started",
+    "nav.github": "GitHub",
+    "hero.eyebrow": "Automotive software update backend · Racket · Apache-2.0",
+    "hero.h1a": "Signed software packages, delivered to every vehicle",
+    "hero.h1b": "under control.",
+    "hero.lead": "Dispatch is the backend of vehicle software: it registers vehicles and software packages, rolls out OTA campaigns batch by batch, and proxies remote diagnostic (SOVD) requests through the encrypted channel a vehicle opens to the backend. It is written in Racket; engineers use the web console, agents use the JSON REST API, and both call the same operation table.",
+    "hero.cta-primary": "Read the source on GitHub",
+    "hero.cta-secondary": "Start the backend and simulate a vehicle",
+    "hero.badge": "Stage 1 in progress · fleet, packages and the campaign flow are done · not production ready yet",
+    "story.title": "Install on a small batch first, then reach every vehicle.",
+    "story.lead": "A campaign assigns the compatible vehicles batch by batch and releases the next batch once the current one is installed everywhere. A campaign can be paused, and installed vehicles can be rolled back.",
+    "story.caption": "The commands that create a campaign, start it, release the next batch and show its progress.",
+    "story.fact.language": "Language",
+    "story.fact.requires": "Requires",
+    "story.fact.requires.v": "Racket 9 or later (with db and web-server)",
+    "story.fact.license": "Licence",
+    "story.fact.packages": "Packages",
+    "story.fact.packages.v": "Built and signed by machining, verified and distributed by the backend",
+    "areas.kicker": "Areas",
+    "areas.title": "Vehicles, software, updates and remote diagnostics in one backend.",
+    "areas.a1.title": "Fleet",
+    "areas.a1.body": "Vehicle registry (VIN, hardware, current software versions, device certificates), groups and filters.",
+    "areas.a2.title": "Software",
+    "areas.a2.body": "Takes the packages built by machining, checks their signature, and stores their version and compatibility metadata.",
+    "areas.a3.title": "OTA campaigns",
+    "areas.a3.body": "Target selection, batch rollout (canary, staged rollout), scheduling, progress from vehicle reports, pause and rollback.",
+    "areas.a4.title": "Remote diagnostics",
+    "areas.a4.body": "Opens SOVD (ISO 17978) sessions through the outbound channel of the vehicle, proxies requests, records sessions, with permissions and audit.",
+    "channel.kicker": "Vehicle channel",
+    "channel.title": "The vehicle connects out; the backend never connects into the vehicle.",
+    "channel.lead": "A vehicle opens a session to the backend, and the channel can be protected by TLS with device certificates. Commands carry a signature and a sequence number, and the events a vehicle reports are recorded and acknowledged. The repository ships a simulated vehicle for integration tests and for a first joint test before the real vehicle side is connected.",
+    "status.kicker": "Status",
+    "status.title": "The operation table, the command line, the fleet and the packages are done; the rest follows the roadmap.",
+    "status.lead": "On the vehicle side it talks to the Ota, Connectivity and Sovd modules of powertrain; chassis is flashed through the Ucm of powertrain.",
+    "status.link": "See the full roadmap →",
+    "start.kicker": "Get started",
+    "start.title": "Up and running in three steps.",
+    "start.s1.title": "Run the tests",
+    "start.s1.body": "You need Racket 9 or later. Clone the repository and run raco test dispatch/ test/.",
+    "start.s2.title": "Start the backend",
+    "start.s2.body": "Create a signing key, start the server and the vehicle channel with serve, then connect a simulated vehicle with simulate.",
+    "start.s3.title": "Send the first command",
+    "start.s3.body": "Send a command to the simulated vehicle with command create and read the events it reports with event list; the web console is at /console.",
+    "footer.tagline": "Software packages delivered to every vehicle under control.",
+    "footer.product": "Product",
+    "footer.family": "Family",
+    "footer.legal": "Legal",
+    "footer.roadmap": "Roadmap",
+    "footer.portal": "All products",
+    "footer.license": "Licence",
+    "footer.copyright": "© 2026 TurLamAI"
+  }
+}</script>
+</body>
+
+</html>

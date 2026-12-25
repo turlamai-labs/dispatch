@@ -1,0 +1,40 @@
+/* dispatch.jrtx.site — per-site sections only, on the kit tokens. */
+
+/* Terminal-like evidence block of the story section. */
+.kit-term {
+    background: var(--kit-bg-elevated);
+    border: 1px solid var(--kit-border);
+    border-radius: var(--kit-radius-l);
+    padding: 20px 22px;
+    overflow-x: auto;
+}
+
+.kit-term pre {
+    margin: 0;
+    font-family: var(--kit-font-mono);
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: var(--kit-text);
+    white-space: pre;
+}
+
+.kit-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px 18px;
+    margin: 22px 0 0;
+    font-size: 14.5px;
+}
+
+.kit-facts dt {
+    color: var(--kit-text-3);
+}
+
+.kit-facts dd {
+    margin: 0;
+    color: var(--kit-text);
+}
+
+/* Theme icon visibility. */
+html[data-theme="light"] .kit-icon-moon { display: none; }
+html[data-theme="dark"] .kit-icon-sun { display: none; }
