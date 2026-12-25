@@ -83,7 +83,7 @@
 (define op-serve
   (operation
    'serve 'admin
-   (list (field 'port #t (lambda (v) (and (exact-integer? v) (<= 1 v 65535))) "integer" "TCP port of the HTTP server")
+   (list (field 'port #t (lambda (v) (and (exact-integer? v) (<= 0 v 65535))) "integer" "TCP port of the HTTP server, 0 picks a free port")
          (field 'db #t directory? "string" "Path of the SQLite file, created when missing")
          (field 'packages-dir #f directory? "string" "Directory holding the uploaded packages"))
    "Open the database and serve HTTP until stopped."
