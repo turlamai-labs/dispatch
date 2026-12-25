@@ -270,6 +270,64 @@
     (hash-set! input 'batches (string->jsexpr b))])
   input)
 
+;; The input of a diagnostic command that takes --db and a positional id.
+(define (diag-id-input program key)
+  (define input (make-hash))
+  (command-line
+   #:program program
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)]
+   #:args (id) (hash-set! input key id))
+  input)
+
+(define (diag-session-list-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch diag session list"
+   #:once-each
+   [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)]
+   [("--vehicle") v "Only the sessions of this vehicle" (hash-set! input 'vehicle-id v)]
+   [("--state") s "Only the sessions in this state (opening, open, closed, failed)"
+    (hash-set! input 'state s)])
+  input)
+
+(define (diag-session-show-input)
+  (diag-id-input "dispatch diag session show" 'session-id "<session-id>"))
+
+(define (diag-session-create-input)
+  (define input (make-hash))
+  (hash-set! input 'mode "read-only")
+  (command-line
+   #:program "dispatch diag session create"
+   #:once-each
+   [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)]
+   [("--vehicle") v "Vehicle of the session" (hash-set! input 'vehicle-id v)]
+   [("--engineer") e "Name of the engineer who opens the session" (hash-set! input 'engineer e)]
+   [("--mode") m "read-only (default) or read-write (needs admin)" (hash-set! input 'mode m)]
+   #:multi
+   [("--resource") r "Path prefix the session may reach; repeatable, at least one"
+    (hash-update! input 'resources (lambda (l) (append l (list r))) '())])
+  input)
+
+(define (diag-session-close-input)
+  (diag-id-input "dispatch diag session close" 'session-id "<session-id>"))
+
+(define (diag-request-create-input)
+  (define input (make-hash))
+  (hash-set! input 'method "GET")
+  (command-line
+   #:program "dispatch diag request create"
+   #:once-each
+   [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)]
+   [("--session") s "Id of an open session" (hash-set! input 'session-id s)]
+   [("--method") m "HTTP method (GET, POST, PUT, PATCH, DELETE); GET by default"
+    (hash-set! input 'method m)]
+   [("--body") b "Request body as JSON text" (hash-set! input 'body b)]
+   #:args (path) (hash-set! input 'path path))
+  input)
+
+(define (diag-request-show-input)
+  (diag-id-input "dispatch diag request show" 'request-id "<request-id>"))
+
 ;; Runs the vehicle simulator against a running backend: connects, sends
 ;; one event when `--event` is given and otherwise stays online and
 ;; prints every command it receives.
@@ -334,7 +392,13 @@
         '("campaign" "pause") (cons 'campaign-pause campaign-pause-input)
         '("campaign" "resume") (cons 'campaign-resume campaign-resume-input)
         '("campaign" "cancel") (cons 'campaign-cancel campaign-cancel-input)
-        '("campaign" "rollback") (cons 'campaign-rollback campaign-rollback-input)))
+        '("campaign" "rollback") (cons 'campaign-rollback campaign-rollback-input)
+        '("diag" "session" "list") (cons 'diag-session-list diag-session-list-input)
+        '("diag" "session" "show") (cons 'diag-session-show diag-session-show-input)
+        '("diag" "session" "create") (cons 'diag-session-create diag-session-create-input)
+        '("diag" "session" "close") (cons 'diag-session-close diag-session-close-input)
+        '("diag" "request" "create") (cons 'diag-request-create diag-request-create-input)
+        '("diag" "request" "show") (cons 'diag-request-show diag-request-show-input)))
 
 ;; Opens the database named in `input`, runs the operation with the database
 ;; bound and closes the database again. The `db` and `packages-dir` inputs
@@ -368,7 +432,7 @@
     0))
 
 ;; The usage line printed on a usage error.
-(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ... | command ... | event ... | session ... | key ... | campaign ... | simulate]")
+(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ... | command ... | event ... | session ... | key ... | campaign ... | diag ... | simulate]")
 
 
 ;; Entry point. `argv` defaults to the command line of the process.
@@ -392,10 +456,14 @@
          (parameterize ([current-command-line-arguments (list->vector rest)])
            (simulate)))]
       [(list _ _ rest ...)
-       (define entry (hash-ref commands (take args 2) #f))
+       ;; Three words name a command of a sub-group (`diag session create`),
+       ;; two words a command of a group.
+       (define nested (and (pair? rest) (hash-ref commands (take args 3) #f)))
+       (define entry (or nested (hash-ref commands (take args 2) #f)))
        (unless entry
          (raise-user-error usage))
-       (define input (parameterize ([current-command-line-arguments (list->vector rest)])
+       (define input (parameterize ([current-command-line-arguments
+                                     (list->vector (if nested (cdr rest) rest))])
                        ((cdr entry))))
        (run (lambda () (run-with-db (car entry) input)))]
       [_ (raise-user-error usage)])))

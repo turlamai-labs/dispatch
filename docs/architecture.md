@@ -55,7 +55,7 @@ Dispatch 是车端软件的后端。它解决四件事：车队里有哪些车�
                        存储（SQLite）   密钥正本
 ```
 
-依赖只能向下。`ota` 和 `rdiag` 把要下发的指令写进通道的队列，不直接碰连接；通道在事务提交后回调两个钩子：事件入库后调用 `current-event-hook`，`hello` 处理完后调用 `current-hello-hook`（`serve` 把它们绑到 `ota.rkt`），钩子的异常只记日志，不影响 `ack`。会话的唤醒通道是异步的，钩子里排队的指令可以在同一个会话线程里安全地唤醒会话。
+依赖只能向下。`ota` 和 `rdiag` 把要下发的指令写进通道的队列，不直接碰连接；通道回调三个钩子：事件入库后调用 `current-event-hook`，`hello` 处理完后调用 `current-hello-hook`，指令写给车端后调用 `current-command-sent-hook`（`serve` 把事件钩子绑到 `ota.rkt` 和 `rdiag.rkt`，另外两个分别绑到 `ota.rkt` 和 `rdiag.rkt`），钩子的异常只记日志，不影响 `ack`。会话的唤醒通道是异步的，钩子里排队的指令可以在同一个会话线程里安全地唤醒会话。
 
 ## 车端通道
 
@@ -79,6 +79,14 @@ Dispatch 是车端软件的后端。它解决四件事：车队里有哪些车�
 ## 远程诊断
 
 SOVD（ISO 17978）的服务在车端实现，后端只做会话代理：工程师在控制台选一台车、开一个会话，后端经通道让车端的 `Sovd` 模块把资源接口暴露到这条会话上，之后的请求与响应原样转发并记录。权限：谁能对哪一组车开会话、哪些资源只读，在操作表的权限字段里定义；每次会话都有审计记录。
+
+`dispatch/rdiag.rkt` 管会话（`diag_session`）和请求（`diag_request`），状态机：
+
+- 会话 `opening → open → closed`。`diag-session-create` 排 `open-session`，车端回 `session-opened` 才转 `open`；同一辆车同时只允许一个 `opening`/`open` 会话。`diag-session-close` 立即把会话置 `closed`、丢弃未下发的请求，再排 `close-session` 让车端解绑；车端自己关闭时发 `session-closed`。
+- 请求 `queued → sent → answered`，分支 `failed`。`queued` 是已排队、车端尚未收到；通道把指令写给车端后（`current-command-sent-hook`）转 `sent`；`sovd-response` 带 `status` 转 `answered`，不带或未知会话关闭前未发出的转 `failed`。
+- 资源按路径前缀授权：会话的 `resources` 是前缀列表，请求的 `path` 必须落在其中一个前缀下；`read-only` 会话只发 `GET`。`read-write` 需要 admin。
+
+领域模块通过通道的三个钩子接入：`current-hello-hook`（车端上线）、`current-command-sent-hook`（指令已写出）、`current-event-hook`（事件已记录）。`core.rkt` 把各模块的事件钩子合成一个，单个钩子失败只记日志。
 
 ## 与 machining 的接口
 

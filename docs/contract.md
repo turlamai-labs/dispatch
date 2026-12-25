@@ -35,6 +35,7 @@
 | `confirm` | `assignment` | 车端重新上线后确认新软件运行正常 | `install-result`（final） |
 | `open-session` | `session`（id）、`mode`（只读/读写）、`resources` | 车端 `Sovd` 把指定资源绑定到这条会话 | `session-opened` |
 | `close-session` | `session` | 解绑资源 | `session-closed` |
+| `sovd-request` | `session`、`request`（id）、`method`（GET、POST、PUT、PATCH、DELETE）、`path`（资源路径，可带查询串）、`body`（正文文本，无正文为空串） | 车端 `Sovd` 在该会话上执行这一个请求；`path` 不在会话资源内或只读会话收到写方法时拒绝 | `sovd-response` |
 
 指令带 `sequence`（每条通道单调递增）和 `signature`（后端私钥对指令正文的签名），车端验签并拒绝序号倒退的指令。
 
@@ -47,12 +48,19 @@
 | `download-result` | `assignment`、`result`（ok、hash-mismatch、io-error、aborted） | 下载结果 |
 | `install-result` | `assignment`、`result`（ok、failed-rolled-back、failed-pending-rollback）、`detail` | 安装结果；`ok` 且需要重启的，重启后再发一条带 `confirmed` 的 |
 | `session-opened`、`session-closed` | `session` | 诊断会话状态 |
+| `sovd-response` | `session`、`request`、`status`（HTTP 状态码）、`body`（正文字符串，可为空；失败时不带 `status`） | 车端对一条 `sovd-request` 的回答；缺 `status` 的回答在后端记为该请求失败 |
 
 后端对每条事件回 `ack`（带同一 `id`）；车端在收到 `ack` 前重发，间隔按心跳周期。
 
 ## 4. 远程诊断会话
 
-会话打开后，后端把工程师的 SOVD 请求（方法、路径、JSON 正文）原样装进 `sovd-request` 指令，车端 `Sovd` 执行后用 `sovd-response` 事件回状态码和正文。记录在后端，车端只转发不落盘。
+会话由后端的操作表管理，车端只执行指令、不保存会话。
+
+1. `open-session`：`session`、`mode`（`read-only` 或 `read-write`）、`resources`（路径前缀列表）。车端把前缀下的资源绑定到该会话，成功后发 `session-opened`；无法绑定发带 `detail` 的 `session-closed`。后端在收到 `session-opened` 前不接受任何请求。
+2. `sovd-request`：一条工程师的 SOVD 请求（方法、路径、正文）原样装进指令，车端 `Sovd` 执行后用 `sovd-response` 回状态码和正文。请求与回答都记录在后端，车端只转发不落盘。
+3. `close-session`：车端解绑资源并发 `session-closed`。后端发出该指令时即把会话置为 `closed`，并丢弃尚未下发的 `sovd-request`；车端自己关闭会话（例如工程师的客户端断开）时只发 `session-closed`。
+
+车端收到未知 `session` 的指令或事件时不做任何事：会话在车辆离线期间可能在后端已关闭。
 
 ## 5. 软件包清单
 
