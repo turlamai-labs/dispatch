@@ -118,7 +118,7 @@
            (lambda () (call 'vehicle-list (hash 'limit 10))))
 
 (eprintf "stage: schema")
-(check-equal? (store-schema-version store) 5)
+(check-equal? (store-schema-version store) 6)
 (store-close store)
 (current-store #f)
 
@@ -138,7 +138,7 @@
 (query-exec old "INSERT INTO audit (time, actor, operation, result) VALUES ('t', 'a', 'version', 'ok')")
 (disconnect old)
 (define migrated (open-store old-path))
-(check-equal? (store-schema-version migrated) 5)
+(check-equal? (store-schema-version migrated) 6)
 (check-equal? (query-value (store-connection migrated) "SELECT COUNT(*) FROM audit") 1)
 (check-equal? (query-value (store-connection migrated) "SELECT COUNT(*) FROM vehicle") 0)
 (store-close migrated)

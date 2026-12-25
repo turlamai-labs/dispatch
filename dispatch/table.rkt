@@ -29,6 +29,7 @@
          table->jsexpr
          validate
          call
+         current-role
          fail)
 
 ;; One input field: name, whether it is required, the predicate it must
@@ -114,6 +115,10 @@
 ;; Runs one operation of `ops` for `role`. Raises a failure whose message
 ;; starts with an error code when the name is unknown, the role is too weak
 ;; or the input is invalid.
+;; The role of the caller, set by `call` for the operation to inspect when
+;; the access depends on the input (a read-write session needs admin).
+(define current-role (make-parameter 'read))
+
 (define (call ops name input #:role [role 'read])
   (define op (findf (lambda (op) (eq? (operation-name op) (if (symbol? name) name (string->symbol name))))
                     ops))
@@ -124,4 +129,5 @@
   (define problems (validate op input))
   (unless (null? problems)
     (fail 'invalid-argument "~a" (string-join (map ~a problems) "; ")))
-  ((operation-procedure op) input))
+  (parameterize ([current-role role])
+    ((operation-procedure op) input)))

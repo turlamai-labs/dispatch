@@ -23,8 +23,8 @@
 
 ## 阶段 3：远程诊断
 
-1. `rdiag`：会话、权限（谁能对哪组车、哪些资源只读）、审计记录。
-2. SOVD 请求代理与记录；和 `powertrain` 的 `Sovd` 在开发机上对通。
+1. `rdiag`：会话、权限（谁能对哪组车、哪些资源只读）、审计记录。（已完成：`dispatch/rdiag.rkt`，操作 `diag-session-create/list/show/close`、`diag-request-create/show`，schema 版本 6，CLI `diag` 命令；`read-write` 会话需要 admin，资源按路径前缀授权，`read-only` 会话只发 GET。）
+2. SOVD 请求代理与记录；和 `powertrain` 的 `Sovd` 在开发机上对通。（请求代理与记录已完成：`sovd-request` 指令、`sovd-response` 事件，请求状态 `queued → sent → answered`/`failed`；车端对接在 `powertrain` #57。）
 3. Web 控制台：会话页面（请求、响应、历史）。
 
 ## 阶段 4：量产打磨
