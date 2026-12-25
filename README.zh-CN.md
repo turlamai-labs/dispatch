@@ -45,9 +45,13 @@ racket dispatch.rkt event list --db state/dispatch.db --vehicle vehicle-1
 racket dispatch.rkt simulate --port 8100 --vehicle-id vehicle-1 --public-key <64 位十六进制>
 racket dispatch.rkt package register --db state/dispatch.db --packages-dir state/packages \
   --public-key <64 位十六进制> build/radar-app/2.3.1
+racket dispatch.rkt campaign create --db state/dispatch.db --name radar-231 \
+  --software-id com.example.radar-app --version 2.3.1 \
+  --batches "[{\"name\":\"canary\",\"ratio\":50},{\"name\":\"full\",\"ratio\":100}]"
+racket dispatch.rkt campaign start --db state/dispatch.db <campaign-id>
 ```
 
-`serve` 的第一行输出是服务地址和车端通道端口；`GET /healthz` 返回后端版本与契约版本。没有 `--signing-key` 时指令只排队不下发；给了 `--tls-cert`、`--tls-key`、`--tls-ca` 时通道要求车端设备证书。`simulate` 以一辆车的身份连上后端，打印收到的指令。
+`serve` 的第一行输出是服务地址和车端通道端口；`GET /healthz` 返回后端版本与契约版本。没有 `--signing-key` 时指令只排队不下发；给了 `--tls-cert`、`--tls-key`、`--tls-ca` 时通道要求车端设备证书。`simulate` 以一辆车的身份连上后端，打印收到的指令。活动按批次把兼容硬件的车逐一指派：`campaign advance` 在当前批次全部安装完成后放出下一批，`campaign show` 列出批次和每辆车的进度，`campaign rollback` 让已安装的车回退。车端从同一服务的 `GET /packages/<software-id>/<version>/<image>` 下载镜像（`--download-base` 可改基址）。
 
 ## 相关仓库
 

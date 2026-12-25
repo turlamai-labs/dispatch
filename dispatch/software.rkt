@@ -38,7 +38,8 @@
 (provide current-packages-dir
          software-operations
          package-directory
-         package-components)
+         package-components
+         package-exists?)
 
 ;; ------------------------------------------------------------- predicates
 ;; Identifiers and names: 1 to 64 characters from a conservative set, so
@@ -273,9 +274,10 @@
             (query-exec conn "INSERT INTO signing_key (software_id, public_key) VALUES ($1, $2)"
                          software-id (string-downcase key)))
           (query-exec conn
-            "INSERT INTO package (software_id, version, compatible_hardware, registered)
-             VALUES ($1, $2, $3, $4)"
-            software-id version (jsexpr->string (hash-ref manifest 'compatible-hardware)) (now-iso))
+            "INSERT INTO package (software_id, version, compatible_hardware, registered, signature)
+             VALUES ($1, $2, $3, $4, $5)"
+            software-id version (jsexpr->string (hash-ref manifest 'compatible-hardware)) (now-iso)
+            signature)
           (for ([c (in-list (hash-ref manifest 'components))]
                 [i (in-naturals)])
             (query-exec conn

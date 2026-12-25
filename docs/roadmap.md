@@ -15,9 +15,9 @@
 
 ## 阶段 2：OTA 活动
 
-1. `ota`：活动、批次（金丝雀、灰度、全量）、指派、暂停与取消。
-2. 下载与安装指令，进度与结果事件，活动状态机（创建 → 下发中 → 安装中 → 完成/回滚）。
-3. 回滚：活动回退到上一软件包；车端重启后未确认的指派自动标记为失败并回滚。
+1. `ota`：活动、批次（金丝雀、灰度、全量）、指派、暂停与取消。（已完成：`dispatch/ota.rkt`，操作 `campaign-list/show/create/start/advance/pause/resume/cancel/rollback`，schema 版本 5，CLI `campaign` 命令。）
+2. 下载与安装指令，进度与结果事件，活动状态机（创建 → 下发中 → 安装中 → 完成/回滚）。（已完成：`download`/`install` 指令，`download-progress`/`download-result`/`install-result` 事件经通道钩子结算，`serve` 的 `download-base` 与 `/packages/...` 下载路由。）
+3. 回滚：活动回退到上一软件包；车端重启后未确认的指派自动标记为失败并回滚。（已完成：`campaign-rollback` 下发 `revert`，车端上线时按软件清单结算 `pending-confirm`。）
 4. Web 控制台：活动创建向导、批次进度、单台车的进度时间线。
 5. 与 `powertrain` 的 `Ota`/`Ucm` 在开发机上端到端对通。
 
