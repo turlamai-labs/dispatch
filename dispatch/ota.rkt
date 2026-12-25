@@ -79,23 +79,6 @@
 (define (campaign-state? v)
   (and (member v '("created" "releasing" "paused" "installing" "done" "rolled-back" "cancelled")) #t))
 
-;; ------------------------------------------------------------- access
-;; Returns the open store or fails with not-ready.
-(define (require-store)
-  (define s (current-store))
-  (unless s
-    (fail 'not-ready "no database is open"))
-  s)
-
-;; Runs `body` inside one transaction of the store.
-(define (with-transaction body)
-  (define conn (store-connection (require-store)))
-  (start-transaction conn)
-  (with-handlers ([exn? (lambda (e) (rollback-transaction conn) (raise e))])
-    (define result (body conn))
-    (commit-transaction conn)
-    result))
-
 ;; The row of a campaign: id, name, software, version, state, created,
 ;; started, finished, detail; or not-found.
 (define (campaign-row conn campaign-id)
