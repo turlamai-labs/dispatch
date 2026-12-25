@@ -10,7 +10,7 @@
 
 1. `fleet`：车辆登记、分组、软件版本清单（来自 `software-report`）。（已完成：操作 `vehicle-list`、`vehicle-show`、`vehicle-create`、`group-list`、`group-show`、`group-create`，schema 版本 2，CLI `vehicle`/`group` 命令。）
 2. `software`：接收 `machining` 的软件包，验签，登记版本与兼容硬件。（已完成：操作 `package-list`、`package-show`、`package-register`，Ed25519 验签与镜像哈希校验，公钥按软件标识记录，schema 版本 3，CLI `package` 命令。）
-3. 车端通道：`hello`/`welcome`、心跳、指令签名、事件 `ack`；车端模拟器（Racket，用在集成测试里）。
+3. 车端通道：`hello`/`welcome`、心跳、指令签名、事件 `ack`；车端模拟器（Racket，用在集成测试里）。（已完成：`dispatch/channel.rkt`，TLS 时要求设备证书并记录证书主题，指令队列与序号持久化，事件按 `id` 去重，操作 `command-list/show/create/cancel`、`event-list`、`session-list`、`signing-key-create`，schema 版本 4，CLI `command`/`event`/`session`/`key`/`simulate`。）
 4. Web 控制台：车辆列表、车辆详情、软件包列表。
 
 ## 阶段 2：OTA 活动
