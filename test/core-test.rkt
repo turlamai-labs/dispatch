@@ -119,12 +119,19 @@
 (check-true (directory-exists? packages))
 
 ;; Reads a JSON body from `url` with a time limit, so that a server that
-;; never answers fails the test instead of hanging it.
+;; never answers fails the test instead of hanging it. An impure port
+;; starts with the response headers, which are purged first.
 (define (get-json url)
   (define answer (box 'pending))
   (define client (thread (lambda ()
                            (with-handlers ([exn:fail? (lambda (e) (set-box! answer (exn-message e)))])
-                             (set-box! answer (read-json (get-impure-port (string->url url))))))))
+                             (define in (get-impure-port (string->url url)))
+                             ;; Skip the response headers up to the blank line.
+                             (let skip ()
+                               (define line (read-line in))
+                               (unless (or (eof-object? line) (regexp-match? #px"^\r?$" line))
+                                 (skip)))
+                             (set-box! answer (read-json in))))))
   (let wait ([guard 0])
     (when (and (eq? (unbox answer) 'pending) (< guard 100))
       (sleep 0.1)
