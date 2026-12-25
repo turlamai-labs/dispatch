@@ -22,9 +22,14 @@
 ;; holds dispatch/core.rkt, so the suite runs from the root or from test/.
 (define (root)
   (let loop ([dir (path->complete-path (current-directory))])
-    (if (file-exists? (build-path dir "dispatch" "core.rkt"))
-        dir
-        (loop (path-only dir)))))
+(define (root)
+  (let loop ([dir (path->complete-path (current-directory))])
+    (define parent (path-only dir))
+    (cond
+      [(file-exists? (build-path dir "dispatch" "core.rkt")) dir]
+      [(and parent (equal? parent dir)) (error (quote root) "no repository root above ~a" dir)]
+      [parent (loop parent)]
+      [else (error (quote root) "no repository root above ~a" dir)])))
 
 (define tmp (make-temporary-file "dispatch-test-~a"))
 (delete-file tmp)
@@ -43,8 +48,6 @@
 (define (documented-role row)
   (last row))
 
-(eprintf "stage: root")
-(define root-dir (root))
 (eprintf "stage: rows")
 (define rows (documented-rows))
 (eprintf "stage: names ~a" (map documented-name rows))
