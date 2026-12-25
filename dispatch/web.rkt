@@ -13,10 +13,13 @@
          net/url
          racket/async-channel
          racket/contract
+         racket/file
+         racket/format
          racket/match
          web-server/http
          web-server/http/response
          web-server/web-server
+         "software.rkt"
          "version.rkt")
 
 (provide start-web
@@ -33,11 +36,50 @@
    (hasheq 'backend dispatch-version
            'contract-version contract-version)))
 
-;; Routes one request. Unknown paths answer 404 with a JSON body so that an
-;; agent always gets a parseable body.
+;; Whether the three path elements are plain names: no slash, no
+;; dot-dot, nothing that could leave the package directory.
+(define (plain-name? s)
+  (and (string? s)
+       (regexp-match? #px"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" s)
+       (not (regexp-match? #px"\\.\\." s))))
+
+;; The directory of a registered package, #f when there is none.
+(define (registered-directory software-id version)
+  (with-handlers ([exn:fail? (lambda (e) #f)])
+    (package-directory software-id version)))
+
+;; Serves one image of a registered package to a vehicle. Only the
+;; images the manifest lists are reachable, so nothing outside the
+;; package directory can be read through this path.
+(define (package-file software-id version image)
+  (define not-found (response/jsexpr #:code 404 (hasheq 'error "not-found")))
+  (define dir
+    (and (plain-name? software-id) (plain-name? version) (plain-name? image)
+         (registered-directory software-id version)))
+  (define listed
+    (and dir
+         (member image
+                 (map (lambda (c) (hash-ref c 'image))
+                      (package-components software-id version)))))
+  (if (not listed)
+      not-found
+      (serve-image (build-path dir image))))
+
+;; The bytes of an image as a response.
+(define (serve-image path)
+  (define bytes (file->bytes path))
+  (response/output
+   #:code 200
+   #:headers (list (header #"Content-Type" #"application/octet-stream")
+                   (header #"Content-Length" (string->bytes/latin-1 (number->string (bytes-length bytes)))))
+   (lambda (out) (write-bytes bytes out))))
+
+;; Routes one request. Unknown paths answer 404 with a JSON body so that
+;; an agent always gets a parseable body.
 (define (route req)
   (match (map path/param-path (url-path (request-uri req)))
     [(list "healthz") (health req)]
+    [(list "packages" software-id version image) (package-file software-id version image)]
     [_ (response/jsexpr #:code 404 (hasheq 'error "not-found"))]))
 
 ;; Handler of one connection: failures become a 500 with a JSON body.

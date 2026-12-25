@@ -188,7 +188,7 @@
    (list (field 'vehicle-id #t identifier? "string" "Id the vehicle sends in hello")
          (field 'vin #t vin? "string" "Vehicle identification number, 17 characters")
          (field 'hardware #t text? "string" "Hardware variant, for example the board name")
-         (field 'certificate-subject #t text? "string" "Subject of the device certificate"))
+         (field 'certificate-subject #f text? "string" "Subject of the device certificate; until one is recorded the vehicle may connect without TLS"))
    "Register a vehicle with its VIN, hardware and certificate subject."
    (hasheq 'vehicle-id "string")
    (lambda (input)
@@ -203,7 +203,7 @@
             "INSERT INTO vehicle (vehicle_id, vin, hardware, certificate_subject, created)
              VALUES ($1, $2, $3, $4, $5)"
             id (hash-ref input 'vin) (hash-ref input 'hardware)
-            (hash-ref input 'certificate-subject) (now-iso)))))
+            (or (hash-ref input 'certificate-subject #f) sql-null) (now-iso)))))
      (hasheq 'vehicle-id id))))
 
 ;; Lists the groups.

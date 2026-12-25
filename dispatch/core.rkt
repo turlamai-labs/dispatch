@@ -22,6 +22,7 @@
          racket/string
          "channel.rkt"
          "fleet.rkt"
+         "ota.rkt"
          "software.rkt"
          "store.rkt"
          (rename-in "table.rkt" [call run-operation] [table->jsexpr table-description])
@@ -77,7 +78,8 @@
          (field 'heartbeat #f (lambda (v) (and (exact-integer? v) (<= 500 v 3600000))) "integer" "Heartbeat in milliseconds announced to the vehicles, 10000 by default")
          (field 'tls-cert #f directory? "string" "Server certificate of the channel; turns the channel into TLS")
          (field 'tls-key #f directory? "string" "Key of the server certificate")
-         (field 'tls-ca #f directory? "string" "CA that issued the device certificates; every client has to present one"))
+         (field 'tls-ca #f directory? "string" "CA that issued the device certificates; every client has to present one")
+         (field 'download-base #f directory? "string" "Base URL the vehicles download the images from; default the URL of this server"))
    "Open the database and serve HTTP and the vehicle channel until stopped."
    (hasheq 'url "string" 'channel-port "integer")
    (lambda (input)
@@ -93,10 +95,21 @@
      (define store (open-store (hash-ref input (quote db))))
      (current-store store)
      (define server (start-web #:port (hash-ref input 'port)))
-     (define channel (start-channel #:port (hash-ref input 'channel-port)
-                                   #:tls-cert (first tls)
-                                   #:tls-key (second tls)
-                                   #:tls-ca (third tls)))
+     ;; The vehicles download the images from this server unless the
+     ;; operator names another address in front of it.
+     (define base (string-append (hash-ref input 'download-base (web-server-url server))
+                                 (if (regexp-match? #rx"/$" (hash-ref input 'download-base (web-server-url server)))
+                                     "" "/")))
+     (current-download-base base)
+     ;; The OTA module follows the events of the channel; the session
+     ;; threads inherit these parameters.
+     (define channel
+       (parameterize ([current-event-hook ota-event!]
+                       [current-hello-hook ota-vehicle-online!])
+         (start-channel #:port (hash-ref input 'channel-port)
+                        #:tls-cert (first tls)
+                        #:tls-key (second tls)
+                        #:tls-ca (third tls))))
      (set! serve-state (cons server (cons channel store)))
      (hasheq 'url (web-server-url server)
              'channel-port (channel-server-port channel)))))
@@ -115,7 +128,7 @@
 
 ;; The table. Order is the order of the documentation.
 (define (operations)
-  (list* op-version op-serve (append fleet-operations software-operations channel-operations)))
+  (list* op-version op-serve (append fleet-operations software-operations channel-operations ota-operations)))
 
 ;; Returns the operation of `name`, #f when there is none.
 (define (operation-of name)

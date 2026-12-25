@@ -108,7 +108,9 @@
                         "group-list" "group-show" "group-create"
                         "package-list" "package-show" "package-register"
                         "command-list" "command-show" "command-create" "command-cancel"
-                        "event-list" "session-list" "signing-key-create")))
+                        "event-list" "session-list" "signing-key-create"
+                        "campaign-list" "campaign-show" "campaign-create" "campaign-start" "campaign-advance"
+                        "campaign-pause" "campaign-resume" "campaign-cancel" "campaign-rollback")))
 
 (eprintf "stage: tmp")
 ;; serve: the database is created with the current schema, the packages
@@ -160,5 +162,5 @@
 
 ;; Opening the same database again finds the schema version written before.
 (define store (open-store db-path))
-(check-equal? (store-schema-version store) 4)
+(check-equal? (store-schema-version store) 5)
 (store-close store)

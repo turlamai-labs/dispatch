@@ -55,7 +55,7 @@ Dispatch 是车端软件的后端。它解决四件事：车队里有哪些车�
                        存储（SQLite）   密钥正本
 ```
 
-依赖只能向下。`ota` 和 `rdiag` 把要下发的指令写进通道的队列、从通道的事件表读结果，不直接碰连接。
+依赖只能向下。`ota` 和 `rdiag` 把要下发的指令写进通道的队列，不直接碰连接；通道在事务提交后回调两个钩子：事件入库后调用 `current-event-hook`，`hello` 处理完后调用 `current-hello-hook`（`serve` 把它们绑到 `ota.rkt`），钩子的异常只记日志，不影响 `ack`。会话的唤醒通道是异步的，钩子里排队的指令可以在同一个会话线程里安全地唤醒会话。
 
 ## 车端通道
 
@@ -67,6 +67,14 @@ Dispatch 是车端软件的后端。它解决四件事：车队里有哪些车�
 | 车端 → 后端 | 会话上写入事件消息，后端回 `ack` | 登记与心跳、软件版本清单、下载进度、安装结果、回滚结果、诊断响应 |
 
 指令带递增序号和签名（后端签名，车端用内置公钥验），防止通道被伪造。指令与事件的具体格式见 `docs/contract.md`。
+
+## OTA 活动
+
+`dispatch/ota.rkt` 管活动（Campaign）、批次（Batch，比例是累计百分比：50、100 表示先一半再全部）和指派（Assignment，车 × 软件包，UNIQUE(campaign, vehicle)）。状态机：活动 `created → releasing ⇄ paused → installing → done`，以及 `rolling-back → rolled-back`、`cancelled`；指派 `pending → downloading → downloaded → installing → pending-confirm → installed`，分支 `failed`、`rolling-back → rolled-back`、`aborted`。
+
+- 放批次时按软件包的 `compatible-hardware` 选车、按车辆 id 排序，取到累计比例为止的车；每辆车的 `previous` 记下它上报的当前软件，作为回滚的依据（放批次时车还没上线的，在它下一次 `hello` 时补记）。
+- `download` 指令带清单的签名和每个镜像的 HTTP 地址（`serve` 的 `download-base`，由 `web.rkt` 的 `/packages/<id>/<ver>/<image>` 提供，只提供清单列出的镜像）；`install` 指令带 `slot-policy`（`activate` 或 `revert`）。清单签名随软件包登记存库，排指令不依赖软件包目录。
+- 进度只认车端事件：`download-progress`、`download-result`、`install-result`。车端上线时 `hello` 里的软件清单用来结算等待确认的指派。
 
 ## 远程诊断
 

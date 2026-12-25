@@ -23,7 +23,8 @@
 
 #lang racket/base
 
-(require db
+(require racket/async-channel
+        db
          json
          openssl
          racket/contract
@@ -44,6 +45,8 @@
 
 (provide current-signing-key
          current-heartbeat-ms
+         current-event-hook
+         current-hello-hook
          channel-operations
          channel-command!
          channel-wake!
@@ -60,6 +63,20 @@
 ;; The heartbeat in milliseconds announced in `welcome`: the period in
 ;; which a vehicle repeats an event that was not acknowledged.
 (define current-heartbeat-ms (make-parameter 10000))
+
+;; Hooks of the domain modules: the first is called with the vehicle
+;; id, the type and the payload of every recorded event, the second with
+;; the id of every vehicle that connects. #f when no module listens.
+;; A hook that fails is logged and the session goes on: the event is
+;; recorded, the vehicle does not have to send it again.
+(define current-event-hook (make-parameter #f))
+(define current-hello-hook (make-parameter #f))
+
+(define (run-hook hook what . args)
+  (when hook
+    (with-handlers ([exn:fail? (lambda (e)
+                                 (log-error "dispatch: ~a hook failed: ~a" what (exn-message e)))])
+      (apply hook args))))
 
 ;; Seconds allowed for `hello` after the connection is open.
 (define hello-timeout-seconds 10)
@@ -173,7 +190,7 @@
   id)
 
 ;; ------------------------------------------------------------- sessions
-;; One open session: the vehicle, its ports, the channel the rest of
+;; One open session: the vehicle, its ports, the asynchronous channel the rest of
 ;; the backend wakes it with, the peer address and the certificate
 ;; subject (#f on a plain connection).
 (struct session (vehicle-id in out wake peer subject) #:transparent)
@@ -189,7 +206,7 @@
    sessions-lock
    (lambda ()
      (define s (hash-ref sessions vehicle-id #f))
-     (when s (channel-put (session-wake s) reason)))))
+     (when s (async-channel-put (session-wake s) reason)))))
 
 (define (sessions-list)
   (sort (hash-values (hash-copy (call-with-semaphore sessions-lock (lambda () sessions))))
@@ -268,7 +285,8 @@
   (unless known
     (when (and (equal? type "software-report") (software-list? (hash-ref payload 'software #f)))
       (fleet-record-software! (session-vehicle-id s) (hash-ref payload 'software)))
-    (fleet-touch! (session-vehicle-id s))))
+    (fleet-touch! (session-vehicle-id s))
+    (run-hook (current-event-hook) "event" (session-vehicle-id s) type payload)))
 
 ;; The welcome payload: the backend version, the heartbeat and the
 ;; number of commands waiting for the vehicle.
@@ -325,7 +343,8 @@
         (define software (hash-ref (hash-ref msg 'payload) 'software #f))
         (when (software-list? software) (fleet-record-software! vehicle-id software))
         (fleet-touch! vehicle-id)
-        (define s (session vehicle-id in out (make-channel) (peer-name in) subject))
+        (run-hook (current-hello-hook) "hello" vehicle-id)
+        (define s (session vehicle-id in out (make-async-channel) (peer-name in) subject))
         (define replaced
           (call-with-semaphore
            sessions-lock
@@ -333,7 +352,7 @@
              (define old (hash-ref sessions vehicle-id #f))
              (hash-set! sessions vehicle-id s)
              old)))
-        (when replaced (channel-put (session-wake replaced) 'replaced))
+        (when replaced (async-channel-put (session-wake replaced) (quote replaced)))
         (log-info "dispatch: ~a connected from ~a~a" vehicle-id (session-peer s)
                   (if subject (format " as ~a" subject) ""))
         (write-message out (message-text "welcome" (welcome-payload vehicle-id)))

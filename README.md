@@ -44,9 +44,13 @@ racket dispatch.rkt event list --db state/dispatch.db --vehicle vehicle-1
 racket dispatch.rkt simulate --port 8100 --vehicle-id vehicle-1 --public-key <64 hex digits>
 racket dispatch.rkt package register --db state/dispatch.db --packages-dir state/packages \
   --public-key <64 hex digits> build/radar-app/2.3.1
+racket dispatch.rkt campaign create --db state/dispatch.db --name radar-231 \
+  --software-id com.example.radar-app --version 2.3.1 \
+  --batches "[{\"name\":\"canary\",\"ratio\":50},{\"name\":\"full\",\"ratio\":100}]"
+racket dispatch.rkt campaign start --db state/dispatch.db <campaign-id>
 ```
 
-`serve` prints the URL of the server and the port of the vehicle channel as its first line; `GET /healthz` answers the backend and contract versions. Without `--signing-key` commands stay queued; with `--tls-cert`, `--tls-key` and `--tls-ca` the channel requires device certificates. `simulate` connects as a vehicle and prints the commands it receives.
+`serve` prints the URL of the server and the port of the vehicle channel as its first line; `GET /healthz` answers the backend and contract versions. Without `--signing-key` commands stay queued; with `--tls-cert`, `--tls-key` and `--tls-ca` the channel requires device certificates. `simulate` connects as a vehicle and prints the commands it receives. A campaign assigns the vehicles of the compatible hardware batch by batch; `campaign advance` releases the next batch once the current one is installed everywhere, `campaign show` lists the batches and the per-vehicle progress, and `campaign rollback` reverts the installed vehicles. Vehicles download the images from `GET /packages/<software-id>/<version>/<image>` of the same server (`--download-base` overrides the base URL).
 
 ## Related repositories
 

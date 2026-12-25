@@ -26,6 +26,10 @@
 ;   dispatch event list --db <file> [--vehicle <id>] [--limit <n>]
 ;   dispatch session list --db <file>
 ;   dispatch key create --output <file>
+;   dispatch campaign list --db <file> [--state <s>]
+;   dispatch campaign show --db <file> <campaign-id>
+;   dispatch campaign create --db <file> --name <n> --software-id <s> --version <v> [--batches <json>]
+;   dispatch campaign start|advance|pause|resume|cancel|rollback --db <file> <campaign-id>
 ;   dispatch simulate --port <n> --vehicle-id <id> [--public-key <hex>] [--event <t>]
 ;
 ; Every command but simulate runs one operation of dispatch/core.rkt and
@@ -80,7 +84,8 @@
    [("--heartbeat") h "Heartbeat in milliseconds announced to the vehicles (default 10000)" (hash-set! input 'heartbeat (string->number h))]
    [("--tls-cert") c "Server certificate of the channel; with --tls-key and --tls-ca the channel takes TLS connections only" (hash-set! input 'tls-cert c)]
    [("--tls-key") k "Key of the server certificate" (hash-set! input 'tls-key k)]
-   [("--tls-ca") c "CA that issued the device certificates" (hash-set! input 'tls-ca c)])
+   [("--tls-ca") c "CA that issued the device certificates" (hash-set! input 'tls-ca c)]
+   [("--download-base") u "Base URL the vehicles download the images from; default the URL of this server" (hash-set! input 'download-base u)])
   (unless (hash-has-key? input 'port) (hash-set! input 'port 8080))
   (unless (hash-has-key? input 'channel-port) (hash-set! input 'channel-port 8100))
   input)
@@ -226,6 +231,45 @@
    [("--output") o "New file the seed is written to" (hash-set! input 'output o)])
   input)
 
+;; The input of a command that takes --db and the campaign id.
+(define (campaign-id-input program)
+  (define input (make-hash))
+  (command-line
+   #:program program
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)]
+   #:args (campaign-id) (hash-set! input 'campaign-id campaign-id))
+  input)
+
+(define (campaign-list-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch campaign list"
+   #:once-each
+   [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)]
+   [("--state") s "Only the campaigns in this state" (hash-set! input 'state s)])
+  input)
+
+(define (campaign-show-input) (campaign-id-input "dispatch campaign show"))
+(define (campaign-start-input) (campaign-id-input "dispatch campaign start"))
+(define (campaign-advance-input) (campaign-id-input "dispatch campaign advance"))
+(define (campaign-pause-input) (campaign-id-input "dispatch campaign pause"))
+(define (campaign-resume-input) (campaign-id-input "dispatch campaign resume"))
+(define (campaign-cancel-input) (campaign-id-input "dispatch campaign cancel"))
+(define (campaign-rollback-input) (campaign-id-input "dispatch campaign rollback"))
+
+(define (campaign-create-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch campaign create"
+   #:once-each
+   [("-d" "--db") d "Path of the SQLite file" (hash-set! input 'db d)]
+   [("--name") n "Name of the campaign, unique" (hash-set! input 'name n)]
+   [("--software-id") s "Software of the package to release" (hash-set! input 'software-id s)]
+   [("--version") v "Version of the package to release" (hash-set! input 'version v)]
+   [("--batches") b "Ordered batches as JSON: [{\"name\":\"canary\",\"ratio\":5},{\"name\":\"full\",\"ratio\":100}]"
+    (hash-set! input 'batches (string->jsexpr b))])
+  input)
+
 ;; Runs the vehicle simulator against a running backend: connects, sends
 ;; one event when `--event` is given and otherwise stays online and
 ;; prints every command it receives.
@@ -281,7 +325,16 @@
         '("command" "cancel") (cons 'command-cancel command-cancel-input)
         '("event" "list") (cons 'event-list event-list-input)
         '("session" "list") (cons 'session-list session-list-input)
-        '("key" "create") (cons 'signing-key-create signing-key-create-input)))
+        '("key" "create") (cons 'signing-key-create signing-key-create-input)
+        '("campaign" "list") (cons 'campaign-list campaign-list-input)
+        '("campaign" "show") (cons 'campaign-show campaign-show-input)
+        '("campaign" "create") (cons 'campaign-create campaign-create-input)
+        '("campaign" "start") (cons 'campaign-start campaign-start-input)
+        '("campaign" "advance") (cons 'campaign-advance campaign-advance-input)
+        '("campaign" "pause") (cons 'campaign-pause campaign-pause-input)
+        '("campaign" "resume") (cons 'campaign-resume campaign-resume-input)
+        '("campaign" "cancel") (cons 'campaign-cancel campaign-cancel-input)
+        '("campaign" "rollback") (cons 'campaign-rollback campaign-rollback-input)))
 
 ;; Opens the database named in `input`, runs the operation with the database
 ;; bound and closes the database again. The `db` and `packages-dir` inputs
@@ -315,7 +368,7 @@
     0))
 
 ;; The usage line printed on a usage error.
-(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ... | command ... | event ... | session ... | key ... | simulate]")
+(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ... | command ... | event ... | session ... | key ... | campaign ... | simulate]")
 
 
 ;; Entry point. `argv` defaults to the command line of the process.
