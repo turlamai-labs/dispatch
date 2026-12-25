@@ -25,7 +25,8 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 | --- | --- |
 | `dispatch/` | Operation table, domain modules (`fleet.rkt`, `software.rkt`, `channel.rkt`, `ota.rkt`, `rdiag.rkt`, `token.rkt`, `ed25519.rkt`), storage, HTTP adapters |
 | `dispatch/simulator.rkt` | A simulated vehicle used by the integration tests and by `dispatch simulate` |
-| `dispatch/web/` | Web console pages |
+| `dispatch/web.rkt` | HTTP adapter: REST API, health check, package download |
+| `dispatch/console.rkt` | Web console: server-rendered pages over the same operation table |
 | `test/` | Unit and integration tests |
 | `docs/` | Architecture, contracts with the vehicle, roadmap, agent rules |
 
@@ -56,6 +57,8 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/operations/vehic
 ```
 
 `serve` prints the URL of the server and the port of the vehicle channel as its first line; `GET /healthz` answers the backend and contract versions. The same server serves the REST API for agents: `GET /operations` returns the operation table as JSON, `POST /operations/<name>` runs one operation with the JSON body as its input and the role of the bearer token; errors answer with the matching HTTP status and `{"error", "message"}`. `token create` prints a token once (`dpt_` and 64 hex digits; only its SHA-256 is stored), `token list` shows names, roles and the last use, `token revoke` invalidates a token at once. A diagnostic session opens the SOVD service of one vehicle for one engineer: `diag request create` sends one request and `diag request show` reads the recorded answer once its state is `answered`. Without `--signing-key` commands stay queued; with `--tls-cert`, `--tls-key` and `--tls-ca` the channel requires device certificates. `simulate` connects as a vehicle and prints the commands it receives. A campaign assigns the vehicles of the compatible hardware batch by batch; `campaign advance` releases the next batch once the current one is installed everywhere, `campaign show` lists the batches and the per-vehicle progress, and `campaign rollback` reverts the installed vehicles. Vehicles download the images from `GET /packages/<software-id>/<version>/<image>` of the same server (`--download-base` overrides the base URL).
+
+Engineers use the web console at `/console` of the same server: the sign-in page takes an API token, which is kept in an HttpOnly cookie scoped to `/console`; every list, detail and form page (vehicles, groups, packages, campaigns with batch progress and per-vehicle timelines, diagnostic sessions, tokens for administrators) runs the same operations as the REST API, with a CSRF field on every form and the same HTTP status codes on failure. There is no front-end build step: the pages are rendered on the server.
 
 ## Related repositories
 

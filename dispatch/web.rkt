@@ -5,11 +5,10 @@
 ; JSON. No use case logic lives here.
 ;
 ; The REST API maps every request to one operation of the table: GET
-; /operations describes the table, POST /operations/<name> runs one with the
-; JSON body as the input and the bearer token's role as the role of the
-; call. The health check and the package download need no token. The
-; console arrives with stage 3 on top of the same dispatcher.
-
+; /operations describes the table, POST /operations/<name> runs one with
+; the JSON body as the input and the bearer token's role as the role of the
+; call. The health check and the package download need no token. The pages
+; of the console (console.rkt) take the paths the REST routes do not match.
 #lang racket/base
 
 (require json
@@ -22,6 +21,7 @@
          web-server/http
          web-server/http/response
          web-server/web-server
+         "console.rkt"
          "software.rkt"
          (rename-in "table.rkt" [call run-operation] [table->jsexpr table-description])
          "token.rkt"
@@ -79,24 +79,6 @@
    #:headers (list (header #"Content-Type" #"application/octet-stream")
                    (header #"Content-Length" (string->bytes/latin-1 (number->string (bytes-length bytes)))))
    (lambda (out) (write-bytes bytes out))))
-
-;; The operations the REST adapter runs; `serve` binds them. The REST API
-;; never runs `serve` itself: starting a second server from inside the
-;; running one is not a use case of the API.
-(define current-rest-operations (make-parameter '()))
-
-;; The HTTP status of an error code. Codes that name the request's fault
-;; stay in the 4xx range, the rest means the backend failed.
-(define (status-of code)
-  (case code
-    [(invalid-argument) 400]
-    [(unauthorized) 401]
-    [(permission-denied) 403]
-    [(unknown-operation not-found) 404]
-    [(conflict) 409]
-    [(rejected) 422]
-    [(not-ready) 503]
-    [else 500]))
 
 ;; The JSON body of a failed operation: the code and the message.
 (define (error-response e)
@@ -161,7 +143,8 @@
      (if (memq method '(GET HEAD))
          (package-file software-id version image)
          (method-not-allowed))]
-    [_ (response/jsexpr #:code 404 (hasheq 'error "not-found"))]))
+    [_ (or (console-route req)
+         (response/jsexpr #:code 404 (hasheq 'error "not-found")))]))
 
 ;; Handler of one connection: a failed operation answers with its code,
 ;; any other failure becomes a 500 with a JSON body.

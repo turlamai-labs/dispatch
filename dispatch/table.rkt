@@ -29,6 +29,8 @@
          table->jsexpr
          validate
          call
+         current-rest-operations
+         status-of
          current-role
          (struct-out dispatch-error)
          fail)
@@ -119,13 +121,31 @@
               #:unless (memq k known))
      (format "field ~a is not an input of ~a" k (operation-name op)))))
 
-;; Runs one operation of `ops` for `role`. Raises a failure whose message
-;; starts with an error code when the name is unknown, the role is too weak
-;; or the input is invalid.
+;; The operations the adapters run: the REST API and the console. `serve`
+;; binds them before it starts the server; its threads inherit the value.
+(define current-rest-operations (make-parameter '()))
+
+;; The HTTP status of an error code, shared by the REST API and the
+;; console: codes that name the request's fault stay in the 4xx range, the
+;; rest means the backend failed.
+(define (status-of code)
+  (case code
+    [(invalid-argument) 400]
+    [(unauthorized) 401]
+    [(permission-denied) 403]
+    [(unknown-operation not-found) 404]
+    [(conflict) 409]
+    [(rejected) 422]
+    [(not-ready) 503]
+    [else 500]))
+
 ;; The role of the caller, set by `call` for the operation to inspect when
 ;; the access depends on the input (a read-write session needs admin).
 (define current-role (make-parameter 'read))
 
+;; Runs one operation of `ops` for `role`. Raises a failure whose message
+;; starts with an error code when the name is unknown, the role is too weak
+;; or the input is invalid.
 (define (call ops name input #:role [role 'read])
   (define op (findf (lambda (op) (eq? (operation-name op) (if (symbol? name) name (string->symbol name))))
                     ops))

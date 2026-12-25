@@ -70,6 +70,8 @@
 - `GET /healthz`、`GET /packages/...`：健康检查与镜像下载，不需要令牌。
 
 令牌由 `token create` 创建（CLI 或 REST 都要求 `admin`），只显示一次；用 `token revoke` 撤销后立即失效。agent 接入时先用 CLI 建令牌，之后只走 REST。
+
+`/console/...` 是给人用的服务端渲染页面（`dispatch/console.rkt`），与 REST 共用同一张操作表和同一套状态码；agent 不用它，也不要解析它的 HTML。
 ## 角色
 
 从弱到强：`read`、`operator`、`admin`。操作表里的权限是运行该操作所需的最弱角色；REST API 按调用者的身份映射到角色，CLI 以 `admin` 运行。

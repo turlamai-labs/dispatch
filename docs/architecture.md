@@ -94,6 +94,15 @@ SOVD（ISO 17978）的服务在车端实现，后端只做会话代理：工程�
 
 `dispatch/token.rkt` 管理令牌：令牌是 `dpt_` 加 32 字节随机数的十六进制，只在创建时返回一次；`api_token` 表只存 SHA-256、名字、角色、创建与最近使用时间、撤销时间。每次请求按哈希查角色并记录最近使用；撤销后立即失效，记录保留作审计。同名令牌在未撤销前报 `conflict`，撤销后允许重建。`serve` 在启动 HTTP 服务前把操作表放进 `current-rest-operations`（服务线程在创建时继承参数）。
 
+## Web 控制台
+
+`dispatch/console.rkt` 是给人用的服务端渲染页面，由 `web.rkt` 在 REST 路由都不匹配时调用（`console-route` 返回 `#f` 则交给 404）。页面用 xexpr 生成 HTML，没有前端构建链、没有脚本和样式文件；每个页面只做一件事：把操作表的输出排成表格，把每个动作做成一个表单。
+
+- **会话**：`/console/login` 粘贴一个 API 令牌，通过后令牌写进 `dpt_console` cookie（`HttpOnly`、`SameSite=Strict`、`Path=/console`），之后每个页面按 cookie 找令牌的角色；没有 cookie 的页面请求 303 到登录页。`/console/logout` 清 cookie。页面不显示令牌。
+- **CSRF**：每个表单带隐藏字段 `csrf`，值为令牌 SHA-256 的十六进制；POST 缺字段或字段不符返回 403，页面本身因为同源策略拿不到其他站点的 cookie。
+- **操作**：表单提交后以访问者的角色调用 `call`（与 REST API 完全相同的操作、权限与校验），成功 303 回到列表或详情页并带 `?ok=` 提示，失败按 `status-of` 返回状态码并重新渲染表单，保留已填的字段和错误说明。可选字段留空时不进入操作的输入。
+- **页面**：`/console` 概览（各类计数）；`/console/vehicles`、`/groups`、`/packages`、`/campaigns`、`/diagnostics` 列表与创建表单；`/console/vehicles/<id>` 单车详情（软件清单、指令、事件）；`/console/campaigns/<id>` 批次进度与单车时间线，活动的 `advance`/`pause`/`resume`/`cancel`/`rollback` 和单车指派都是表单；`/console/sessions/<id>` 诊断会话，`/requests` 发请求、`/close` 关闭；`/console/tokens`（仅 `admin`）创建与撤销令牌。
+
 ## 与 machining 的接口
 
 `machining` 打包出的软件包是一个带清单的归档：软件标识、版本、兼容的硬件列表、各分区的镜像与哈希、签名。后端的软件包接口接收归档，验签通过后才登记为可分发；验签用 `machining` 同一套公钥。清单格式见 `docs/contract.md`。
