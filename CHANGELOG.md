@@ -6,6 +6,11 @@
 
 ### Added
 
+- 车队 `dispatch/fleet.rkt`：车辆登记（`vehicle-id`、VIN、硬件、设备证书主题）、分组（车型、硬件、地区、成员列表）、软件状态（车端 `software-report` 的 `ecu`、`id`、`version`，每次上报整体替换）；通道侧的登记、记录与心跳函数。操作表新增 `not-ready`、`not-found`、`conflict` 三个错误码；未知输入字段按 `invalid-argument` 拒绝。
+- 操作表机制移到 `dispatch/table.rkt`（结构、角色、校验、`call`），`core.rkt` 汇总各领域模块的操作；数据库经 `current-store` 参数传给操作；`dispatch/time.rkt` 提供 ISO 8601 UTC 时间戳。
+- 存储 schema 版本 2：车辆、软件状态、分组、分组成员；按版本逐步迁移，比当前版本新的数据库拒绝打开。
+- CLI `vehicle list/show/create` 与 `group list/show/create`（`--db` 指定数据库）。Closes #2
+
 - 操作表骨架 `dispatch/core.rkt`：每个用例定义一次（名称、输入字段与类型、输出、权限、错误码），CLI、REST API、控制台都是薄适配层；角色从弱到强 read、operator、admin。
 - CLI `dispatch.rkt`：`--help` 以 JSON 打印整张操作表，`version` 报告版本与契约版本，`serve` 打开 SQLite 数据库并启动 HTTP 服务；错误码带说明，退出码 0/1/2。
 - 存储 `dispatch/store.rkt`（SQLite，带 schema 版本）与 HTTP 适配 `dispatch/web.rkt`（`GET /healthz`）。

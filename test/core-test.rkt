@@ -12,7 +12,7 @@
          racket/list
          racket/path
          racket/string
-         rackunit
+         (except-in rackunit fail)
          "../dispatch/core.rkt"
          "../dispatch/main.rkt"
          "../dispatch/store.rkt"
@@ -72,7 +72,7 @@
 ;; Every operation documents the shared error codes.
 (for ([op (in-list (operations))])
   (define errors (hash-ref (operation->jsexpr op) 'errors))
-  (for ([code (in-list '("unknown-operation" "permission-denied" "invalid-argument" "internal"))])
+  (for ([code (in-list '("unknown-operation" "permission-denied" "invalid-argument" "not-ready" "not-found" "conflict" "internal"))])
     (check-not-false (member code errors))))
 
 (eprintf "stage: roles")
@@ -104,7 +104,8 @@
 (define table (string->jsexpr (jsexpr->string (table->jsexpr))))
 (check-equal? (hash-ref table 'roles) '("read" "operator" "admin"))
 (check-equal? (map (lambda (o) (hash-ref o 'name)) (hash-ref table 'operations))
-              '("version" "serve"))
+              (quote ("version" "serve" "vehicle-list" "vehicle-show" "vehicle-create"
+                        "group-list" "group-show" "group-create")))
 
 (eprintf "stage: tmp")
 ;; serve: the database is created with the current schema, the packages
@@ -155,5 +156,5 @@
 
 ;; Opening the same database again finds the schema version written before.
 (define store (open-store db-path))
-(check-equal? (store-schema-version store) 1)
+(check-equal? (store-schema-version store) 2)
 (store-close store)
