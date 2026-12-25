@@ -31,7 +31,7 @@
 (make-directory tmp)
 
 ;; Reads the operation table of docs/agent.md: rows "| `name` | ... | role |".
-(displayln "stage: docs")
+(eprintf "stage: docs")
 (define (documented-rows)
   (for/list ([line (in-list (file->lines (build-path (root) "docs" "agent.md")))]
             #:when (regexp-match? #px"^\\| `[a-z-]+` \\|" line))
@@ -60,10 +60,10 @@
   (for ([code (in-list '("unknown-operation" "permission-denied" "invalid-argument" "internal"))])
     (check-true (member code errors))))
 
-(displayln "stage: version")
+(eprintf "stage: version")
 (define v (call "version" (hash) #:role (quote read)))
 (check-equal? (hash-ref v (quote version)) dispatch-version)
-(displayln "stage: roles")
+(eprintf "stage: roles")
 ;; Roles are ordered; an unknown role satisfies nothing.
 (check-true (role>=? 'admin 'read))
 (check-true (role>=? 'operator 'read))
@@ -75,7 +75,7 @@
 (check-equal? (hash-ref v 'version) dispatch-version)
 (check-equal? (hash-ref v 'contract-version) contract-version)
 
-(displayln "stage: errors")
+(eprintf "stage: errors")
 ;; Error codes: unknown operation, weak role, missing and mistyped input.
 (check-exn #rx"^unknown-operation" (lambda () (call "nope" (hash))))
 (check-exn #rx"^permission-denied" (lambda () (call 'serve (hash) #:role 'operator)))
@@ -86,19 +86,19 @@
 (check-exn #rx"^invalid-argument: field db must be a string"
            (lambda () (call 'serve (hash 'port 8080 'db 7) #:role 'admin)))
 
-(displayln "stage: table")
+(eprintf "stage: table")
 ;; The table prints as JSON for --help and the REST API.
 (define table (string->jsexpr (jsexpr->string (table->jsexpr))))
 (check-equal? (hash-ref table 'roles) '("read" "operator" "admin"))
 (check-equal? (map (lambda (o) (hash-ref o 'name)) (hash-ref table 'operations))
               '("version" "serve"))
 
-(displayln "stage: tmp")
+(eprintf "stage: tmp")
 ;; serve: the database is created with the current schema, the packages
 ;; directory exists and the health check answers both versions.
 (define db-path (build-path tmp "state" "dispatch.db"))
 (define packages (build-path tmp "packages"))
-(displayln "stage: serve")
+(eprintf "stage: serve")
 (define result (call (quote serve) (hash 'port 0 'db (path->string db-path) 'packages-dir (path->string packages))
                      #:role 'admin))
 (check-true (string-prefix? (hash-ref result 'url) "http://127.0.0.1:"))
@@ -121,7 +121,7 @@
     (fail (format "no answer from ~a within 10 s" url)))
   (unbox box))
 
-(displayln "stage: health check")
+(eprintf "stage: health check")
 (define health (get-json (string-append (hash-ref result 'url) "healthz")))
 (check-equal? (hash-ref health 'backend) dispatch-version)
 (check-equal? (hash-ref health 'contract-version) contract-version)
@@ -129,9 +129,9 @@
 ;; An unknown path answers 404 with a JSON body.
 (check-equal? (get-json (string-append (hash-ref result 'url) "nothing")) (hasheq 'error "not-found"))
 
-(displayln "stage: stop")
+(eprintf "stage: stop")
 (serve-stop)
-(displayln "stage: stopped")
+(eprintf "stage: stopped")
 
 ;; Opening the same database again finds the schema version written before.
 (define store (open-store db-path))
