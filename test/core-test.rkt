@@ -31,6 +31,7 @@
 (make-directory tmp)
 
 ;; Reads the operation table of docs/agent.md: rows "| `name` | ... | role |".
+(displayln "stage: docs")
 (define (documented-rows)
   (for/list ([line (in-list (file->lines (build-path (root) "docs" "agent.md")))]
             #:when (regexp-match? #px"^\\| `[a-z-]+` \\|" line))
@@ -59,6 +60,10 @@
   (for ([code (in-list '("unknown-operation" "permission-denied" "invalid-argument" "internal"))])
     (check-true (member code errors))))
 
+(displayln "stage: version")
+(define v (call "version" (hash) #:role (quote read)))
+(check-equal? (hash-ref v (quote version)) dispatch-version)
+(displayln "stage: roles")
 ;; Roles are ordered; an unknown role satisfies nothing.
 (check-true (role>=? 'admin 'read))
 (check-true (role>=? 'operator 'read))
@@ -70,6 +75,7 @@
 (check-equal? (hash-ref v 'version) dispatch-version)
 (check-equal? (hash-ref v 'contract-version) contract-version)
 
+(displayln "stage: errors")
 ;; Error codes: unknown operation, weak role, missing and mistyped input.
 (check-exn #rx"^unknown-operation" (lambda () (call "nope" (hash))))
 (check-exn #rx"^permission-denied" (lambda () (call 'serve (hash) #:role 'operator)))
@@ -80,12 +86,14 @@
 (check-exn #rx"^invalid-argument: field db must be a string"
            (lambda () (call 'serve (hash 'port 8080 'db 7) #:role 'admin)))
 
+(displayln "stage: table")
 ;; The table prints as JSON for --help and the REST API.
 (define table (string->jsexpr (jsexpr->string (table->jsexpr))))
 (check-equal? (hash-ref table 'roles) '("read" "operator" "admin"))
 (check-equal? (map (lambda (o) (hash-ref o 'name)) (hash-ref table 'operations))
               '("version" "serve"))
 
+(displayln "stage: tmp")
 ;; serve: the database is created with the current schema, the packages
 ;; directory exists and the health check answers both versions.
 (define db-path (build-path tmp "state" "dispatch.db"))
