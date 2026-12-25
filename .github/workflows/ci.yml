@@ -17,7 +17,7 @@ jobs:
         with:
           version: 'stable'
       - name: Dependencies
-        run: raco pkg install --auto --skip-installed db-lib web-server-lib json
+        run: raco pkg install --auto --skip-installed db-lib web-server-lib
       - name: Unit tests
         run: raco test dispatch/ test/
       - name: Command line

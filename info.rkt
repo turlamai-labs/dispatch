@@ -7,5 +7,5 @@
 (define license #f)
 (define raco-commands
   '(("dispatch" dispatch/main "run the vehicle software backend" #f)))
-(define deps '("base" "db-lib" "web-server-lib" "json"))
+(define deps '("base" "db-lib" "web-server-lib"))
 (define build-stamps-clean? '("dispatch"))
