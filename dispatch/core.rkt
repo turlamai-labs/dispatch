@@ -21,6 +21,7 @@
          racket/match
          racket/string
          "fleet.rkt"
+         "software.rkt"
          "store.rkt"
          (rename-in "table.rkt" [call run-operation] [table->jsexpr table-description])
          "version.rkt"
@@ -70,6 +71,7 @@
    (lambda (input)
      (define packages (hash-ref input 'packages-dir #f))
      (when packages (make-directory* packages))
+     (current-packages-dir packages)
      (define store (open-store (hash-ref input 'db)))
      (define server (start-web #:port (hash-ref input 'port)))
      (set! serve-state (cons server store))
@@ -81,13 +83,14 @@
   (when serve-state
     (match-define (cons server store) serve-state)
     (current-store #f)
+    (current-packages-dir #f)
     (web-stop server)
     (store-close store)
     (set! serve-state #f)))
 
 ;; The table. Order is the order of the documentation.
 (define (operations)
-  (list* op-version op-serve fleet-operations))
+  (list* op-version op-serve (append fleet-operations software-operations)))
 
 ;; Returns the operation of `name`, #f when there is none.
 (define (operation-of name)

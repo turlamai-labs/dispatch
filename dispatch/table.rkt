@@ -57,6 +57,7 @@
     (not-ready . "no database is open, run serve or pass a database first")
     (not-found . "no record has this key")
     (conflict . "a record with the same key already exists")
+    (rejected . "the signature or a hash of a package does not verify")
     (internal . "the operation failed")))
 
 ;; Raises a failure whose message starts with `code`, followed by a colon.
