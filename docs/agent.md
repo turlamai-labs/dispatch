@@ -5,7 +5,7 @@
 ## 读
 
 - 先读 `AGENTS.md`，再读 `docs/architecture.md` 和 `docs/contract.md`。操作表的每一项就是用例的完整说明：输入结构、输出 JSON、权限、错误码。
-- 查用例：`racket dispatch-cli.rkt --help` 以 JSON 打印整张操作表。
+- 查用例：`racket dispatch.rkt --help` 以 JSON 打印整张操作表。
 
 ## 写
 
@@ -18,8 +18,16 @@
 
 | 操作 | 输入 | 输出 | 权限 |
 | --- | --- | --- | --- |
-| `version` | — | 版本与契约版本 | read |
-| `serve` | `port`、`db`、`packages-dir` | 启动 HTTP 服务 | admin |
+| `version` | — | `version`、`contract-version` | read |
+| `serve` | `port`（1–65535，必填）、`db`（SQLite 文件路径，必填）、`packages-dir`（可选，不存在则创建） | `url`；打开数据库并启动 HTTP 服务，直到被停止 | admin |
+
+## 错误码
+
+每个操作都可能返回：`unknown-operation`（没有这个名字）、`permission-denied`（角色不够）、`invalid-argument`（输入字段缺失或类型不符）、`internal`（操作执行失败）。CLI 把错误码和说明打印到 stderr，退出码 1；用法错误退出码 2。
+
+## 角色
+
+从弱到强：`read`、`operator`、`admin`。操作表里的权限是运行该操作所需的最弱角色；REST API 按调用者的身份映射到角色，CLI 以 `admin` 运行。
 
 ## 验证
 
