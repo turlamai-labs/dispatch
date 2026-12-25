@@ -70,13 +70,16 @@
          (hash-has-key? v 'payload)
          v)))
 
-;; The text that was signed: `raw` without the `signature` member. The
-;; member is dropped with the comma in front of it or, when it is the
-;; first member, with the comma behind it.
+;; The text that was signed: `raw` without the top-level `signature`
+;; member. The signature is always the last member of a command, so the
+;; member is found at the end of the text (the comma in front of it is
+;; dropped) or, when the message has no other member, at the start (the
+;; comma behind it is dropped). A `signature` member inside the payload
+;; is not touched.
 (define (signed-text raw)
-  (define tail #px",\\s*\"signature\"\\s*:\\s*\"[^\"]*\"")
-  (define head #px"\"signature\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*")
+  (define tail #px",\\s*\"signature\"\\s*:\\s*\"[^\"]*\"\\s*\\}\\s*$")
+  (define head #px"^\\{\\s*\"signature\"\\s*:\\s*\"[^\"]*\"\\s*,\\s*")
   (cond
-    [(regexp-match? tail raw) (regexp-replace tail raw "")]
-    [(regexp-match? head raw) (regexp-replace head raw "")]
+    [(regexp-match? tail raw) (regexp-replace tail raw "}")]
+    [(regexp-match? head raw) (regexp-replace head raw "{")]
     [else (fail 'rejected "no signature member")]))

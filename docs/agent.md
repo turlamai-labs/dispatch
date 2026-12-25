@@ -10,7 +10,7 @@
 ## 写
 
 - 新能力先进操作表（领域模块如 `dispatch/fleet.rkt` 定义操作，`dispatch/table.rkt` 放表的结构与校验，`dispatch/core.rkt` 汇总），再补适配层（REST、Web、CLI）；不在适配层写逻辑。
-- 新增一个操作必须同时补：操作表表项与错误码、领域模块的表级测试（`test/<模块>-test.rkt`，`test/core-test.rkt` 核对本文档与代码一致）、本文档的操作表。数据库经 `current-store` 参数传给操作，软件包目录经 `current-packages-dir` 参数，签名密钥与心跳周期经 `current-signing-key`、`current-heartbeat-ms` 参数：`serve` 在运行期间设置，CLI 在一条命令内设置。
+- 新增一个操作必须同时补：操作表表项与错误码、领域模块的表级测试（`test/<模块>-test.rkt`，`test/core-test.rkt` 核对本文档与代码一致）、本文档的操作表。数据库经 `current-store` 参数传给操作，软件包目录经 `current-packages-dir` 参数，签名密钥、心跳周期与镜像下载基址经 `current-signing-key`、`current-heartbeat-ms`、`current-download-base` 参数：`serve` 在运行期间设置，CLI 在一条命令内设置。
 - 车端通道的会话只存在于 `serve` 的进程里：另起进程的 `session list` 看不到在线的车，指令排队后要等车端下一次心跳才下发（至多一个 `heartbeat` 周期）。需要立即下发的调用方与 `serve` 在同一进程，或走 REST API。
 - 修改车端契约（`docs/contract.md`）时同时改 `powertrain` 对应模块的 issue，并在两仓的 CHANGELOG 登记版本对应关系。
 - 数据库里只有合成数据；测试只写临时目录。
@@ -20,7 +20,7 @@
 | 操作 | 输入 | 输出 | 权限 |
 | --- | --- | --- | --- |
 | `version` | — | `version`、`contract-version` | read |
-| `serve` | `port`（0–65535，必填；0 取空闲端口）、`channel-port`（0–65535，必填；车端通道的端口，0 取空闲端口）、`db`（SQLite 文件路径，必填）、`packages-dir`（可选，不存在则创建）、`signing-key`（可选，Ed25519 种子文件：64 个十六进制字符，属主以外不可读；缺省时指令只排队不下发）、`heartbeat`（可选，500–3600000 毫秒，缺省 10000）、`tls-cert`、`tls-key`、`tls-ca`（三者同给则通道走 TLS 并要求车端设备证书） | `url`、`channel-port`；打开数据库、启动 HTTP 服务与车端通道，直到被停止 | admin |
+| `serve` | `port`（0–65535，必填；0 取空闲端口）、`channel-port`（0–65535，必填；车端通道的端口，0 取空闲端口）、`db`（SQLite 文件路径，必填）、`packages-dir`（可选，不存在则创建）、`signing-key`（可选，Ed25519 种子文件：64 个十六进制字符，属主以外不可读；缺省时指令只排队不下发）、`heartbeat`（可选，500–3600000 毫秒，缺省 10000）、`tls-cert`、`tls-key`、`tls-ca`（三者同给则通道走 TLS 并要求车端设备证书）、`download-base`（可选，车端下载镜像的 HTTP 基址；缺省为 `serve` 返回的 `url`） | `url`、`channel-port`；打开数据库、启动 HTTP 服务与车端通道，直到被停止 | admin |
 | `vehicle-list` | `group`（可选，只列该组成员） | `vehicles`：每辆车的 `vehicle-id`、`vin`、`hardware`、`certificate-subject`（首次由通道登记的车这三项缺省）、`created`、`last-seen`、`groups` | read |
 | `vehicle-show` | `vehicle-id`（必填） | 同上，另加 `software`：车端最近一次上报的 `ecu`、`id`、`version`、`reported` | read |
 | `vehicle-create` | `vehicle-id`（必填，1–64 个 `[A-Za-z0-9._-]`）、`vin`（必填，17 位，不含 I、O、Q）、`hardware`（必填）、`certificate-subject`（必填） | `vehicle-id`；已存在报 `conflict`，VIN 重复也报 `conflict` | operator |
@@ -37,6 +37,15 @@
 | `event-list` | `vehicle-id`（可选，只列该车的事件）、`limit`（可选，1–1000，缺省 100） | `events`：车端最近上报的事件，最新在前；每条的 `event-id`、`vehicle-id`、`type`、`payload`、`received` | read |
 | `session-list` | — | `sessions`：当前进程里在线的车，每辆的 `vehicle-id`、`peer`、`certificate-subject`（明文连接缺省） | read |
 | `signing-key-create` | `output`（必填，新文件路径） | `output`、`public-key`（64 个十六进制字符，写入车端）；文件已存在报 `conflict`；不需要数据库 | admin |
+| `campaign-list` | `state`（可选，只列该状态的活动） | `campaigns`：每项的 `campaign-id`、`name`、`software-id`、`version`、`state`、`created`、`started`、`finished`、`detail` | read |
+| `campaign-show` | `campaign-id`（必填） | `campaign`、`batches`（每项的 `batch-id`、`position`、`name`、`ratio`、`state`、`released`）、`counts`（各状态的车辆数）、`assignments`（按车辆 id，每项的 `assignment-id`、`batch-id`、`vehicle-id`、`state`、`previous`、`received-bytes`、`total-bytes`、`result`、`detail`、`created`、`updated`） | read |
+| `campaign-create` | `name`（必填，唯一）、`software-id`、`version`（必填，已登记的软件包）、`batches`（可选，`[{name, ratio}]`，`ratio` 严格递增且最后一个是 100；缺省一批 100） | `campaign-id`、`state`（`created`）；包未登记报 `not-found`，重名报 `conflict` | operator |
+| `campaign-start` | `campaign-id`（必填） | `campaign-id`、`state`、`released`（放出的批次）；只有 `created` 的活动可以开始 | operator |
+| `campaign-advance` | `campaign-id`（必填） | `campaign-id`、`state`、`released`（放出的批次）；当前批次全部 `installed` 才放下一批，否则 `conflict` | operator |
+| `campaign-pause` | `campaign-id`（必填） | `campaign-id`、`state`（`paused`） | operator |
+| `campaign-resume` | `campaign-id`（必填） | `campaign-id`、`state`（`releasing`） | operator |
+| `campaign-cancel` | `campaign-id`（必填） | `campaign-id`、`state`（`cancelled`）、`aborted`；未结算的车辆置 `aborted`，排队中的指令置 `cancelled`；`done`、`rolled-back`、`cancelled` 的活动报 `conflict` | operator |
+| `campaign-rollback` | `campaign-id`（必填） | `campaign-id`、`state`（`rolling-back`，无车需要回退时直接 `rolled-back`）、`rolling-back`；`installed`、`pending-confirm` 的车下发 `revert`，车端回报后活动转 `rolled-back` | operator |
 
 ## 错误码
 

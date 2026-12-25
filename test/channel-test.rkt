@@ -23,6 +23,7 @@
          racket/tcp
          (except-in rackunit fail)
          "../dispatch/core.rkt"
+         "../dispatch/ed25519.rkt"
          "../dispatch/message.rkt"
          "../dispatch/simulator.rkt"
          "../dispatch/store.rkt")
@@ -65,6 +66,23 @@
 (check-fails 'conflict (lambda () (call 'signing-key-create (hash 'output key-path) #:role 'admin)))
 (check-fails 'permission-denied (lambda () (call 'signing-key-create (hash 'output (tmp-path "k2")) #:role 'operator)))
 (define public-key (hash-ref created 'public-key))
+
+;; The signed text is the message without its top-level signature member,
+;; which is always the last one; a `signature` member inside the payload
+;; stays in the signed text.
+(define seed-bytes (hex->bytes seed))
+(define nested
+  (command-text "download"
+                (hasheq 'assignment "a1" 'signature "inner")
+                1 seed-bytes))
+(define nested-msg (parse-message nested))
+(check-equal? (hash-ref nested-msg 'signature)
+              (bytes->hex (ed25519-sign seed-bytes (string->bytes/utf-8 (signed-text nested)))))
+(check-true (ed25519-verify (hex->bytes public-key)
+                           (string->bytes/utf-8 (signed-text nested))
+                           (hex->bytes (hash-ref nested-msg 'signature))))
+(check-true (string-contains? (signed-text nested) "\"signature\":\"inner\""))
+(check-equal? (signed-text "{\"signature\":\"ab\",\"type\":\"x\"}") "{\"type\":\"x\"}")
 
 (eprintf "stage: plain channel")
 (define served
@@ -352,7 +370,7 @@
   (delete-file out)
   text)
 (define cli-list (string->jsexpr (cli "command" "list" "--db" db-path "--vehicle" "veh-1")))
-(check-equal? (length (hash-ref cli-list (quote commands))) 6)
+(check-equal? (length (hash-ref cli-list 'commands)) 6)
 (check-equal? (length (hash-ref (string->jsexpr (cli "command" "list" "--db" db-path)) 'commands)) 9)
 (check-true (list? (hash-ref (string->jsexpr (cli "event" "list" "--db" db-path)) 'events)))
 (check-equal? (hash-ref (string->jsexpr (cli "session" "list" "--db" db-path)) 'sessions) '())
