@@ -1,12 +1,12 @@
 # Dispatch
 
-私有、专有的车端软件后端，Ren Ji 编写：登记车辆和软件、编排 OTA 活动、代理远程诊断会话（SOVD，ISO 17978）、分发签过名的软件包。Racket 实现，带服务端渲染的 Web 控制台和给 agent 用的 JSON REST API。
+开源的车端软件后端，Ren Ji 编写：登记车辆和软件、编排 OTA 活动、代理远程诊断会话（SOVD，ISO 17978）、分发签过名的软件包。Racket 实现，带服务端渲染的 Web 控制台和给 agent 用的 JSON REST API。
 
 它是车端两套栈的配套：`powertrain`（SoC，含 `Ota`、`Connectivity`、`Sovd` 模块）和 `chassis`（MCU，经 `powertrain` 的 `Ucm` 刷写）。软件包由 `machining` 打包并签名，本后端只存储、验签和分发。
 
 **状态：阶段 1 进行中（操作表、CLI、CI、车队和软件包已完成）。** 这里还没有任何可用于量产的东西。见 `docs/roadmap.md`。
 
-本仓库为专有软件，版权人 Ren Ji (ren.ji) 保留所有权利，访问本仓库不构成任何许可；见 `LICENSE.txt`。
+本仓库按 Apache License 2.0 授权，见 `LICENSE`。可在该许可条款下使用、修改和分发本软件；软件不提供任何担保。
 
 ## 做什么
 
@@ -62,6 +62,6 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/operations/vehic
 
 ## 相关仓库
 
-- `powertrain`（私有，C）：SoC 侧的栈，其 `Ota`、`Connectivity`、`Sovd` 模块与本后端通信。
-- `chassis`（私有，C）：MCU 侧的栈，经 `powertrain` 的 `Ucm` 刷写。
-- `machining`（私有，Racket，待建）：打包并签名本后端分发的软件包。
+- `powertrain`（开源，C）：SoC 侧的栈，其 `Ota`、`Connectivity`、`Sovd` 模块与本后端通信。
+- `chassis`（开源，C）：MCU 侧的栈，经 `powertrain` 的 `Ucm` 刷写。
+- `machining`（开源，Racket，待建）：打包并签名本后端分发的软件包。

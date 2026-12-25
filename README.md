@@ -1,12 +1,12 @@
 # Dispatch
 
-Private, proprietary backend for the vehicle software written by Ren Ji: it registers vehicles and software, orchestrates OTA campaigns, proxies remote diagnostics sessions (SOVD, ISO 17978) and distributes signed software packages. Written in Racket with a server-rendered web console and a JSON REST API for agents.
+Open source backend for the vehicle software written by Ren Ji: it registers vehicles and software, orchestrates OTA campaigns, proxies remote diagnostics sessions (SOVD, ISO 17978) and distributes signed software packages. Written in Racket with a server-rendered web console and a JSON REST API for agents.
 
 It is the counterpart of the vehicle-side stacks: `powertrain` (SoC, with the `Ota`, `Connectivity` and `Sovd` modules) and `chassis` (MCU, flashed through `powertrain`'s `Ucm`). Packages are built and signed by `machining`; this backend only stores, verifies and distributes them.
 
 **Status: stage 1 in progress (operation table, CLI, CI, the fleet and the software packages are done).** Nothing here is production ready yet. See `docs/roadmap.md`.
 
-This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
+Licensed under the Apache License, Version 2.0; see `LICENSE`. You may use, modify and distribute this software under the terms of that licence. It is provided without warranty of any kind.
 
 ## What it does
 
@@ -62,6 +62,6 @@ Engineers use the web console at `/console` of the same server: the sign-in page
 
 ## Related repositories
 
-- `powertrain` (private, C): the SoC stack whose `Ota`, `Connectivity` and `Sovd` modules talk to this backend.
-- `chassis` (private, C): the MCU stack, flashed through `powertrain`'s `Ucm`.
-- `machining` (private, Racket, to come): builds and signs the packages this backend distributes.
+- `powertrain` (open source, C): the SoC stack whose `Ota`, `Connectivity` and `Sovd` modules talk to this backend.
+- `chassis` (open source, C): the MCU stack, flashed through `powertrain`'s `Ucm`.
+- `machining` (open source, Racket, to come): builds and signs the packages this backend distributes.
