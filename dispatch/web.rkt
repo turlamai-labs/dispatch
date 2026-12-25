@@ -46,20 +46,30 @@
     (route req)))
 
 ;; Starts the HTTP server on `port` (0 picks a free port) and returns the
-;; handle. The server runs in the background until web-stop is called.
+;; handle. The server runs in its own custodian until web-stop is called.
 (define (start-web #:port port)
   (define confirmation (make-async-channel))
+  (define custodian (make-custodian))
   (define stop
-    (serve #:port port
-           #:confirmation-channel confirmation
-           #:dispatch (lambda (conn req) (handle req))))
+    (parameterize ([current-custodian custodian])
+      (serve #:port port
+             #:confirmation-channel confirmation
+             #:dispatch (lambda (conn req) (handle req)))))
   (define actual (async-channel-get confirmation))
-  (web-server (format "http://127.0.0.1:~a/" actual) stop))
+  (web-server (format "http://127.0.0.1:~a/" actual)
+              (lambda ()
+                (stop)
+                (custodian-shutdown-all custodian))))
 
-;; Stops a server started with start-web.
+;; Stops a server started with start-web and closes its connections.
 (define (web-stop server)
-  ((web-server-stop server)))
-
+  (define done (make-channel))
+  (define stopper (thread (lambda ()
+                            ((web-server-stop server))
+                            (channel-put done #t))))
+  (unless (sync/timeout 10 done)
+    (kill-thread stopper)
+    (custodian-shutdown-all (current-custodian))))
 ;; URL of the health check.
 (define (web-health-url server)
   (string-append (web-server-url server) "healthz"))

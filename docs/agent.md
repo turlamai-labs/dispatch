@@ -19,7 +19,7 @@
 | 操作 | 输入 | 输出 | 权限 |
 | --- | --- | --- | --- |
 | `version` | — | `version`、`contract-version` | read |
-| `serve` | `port`（1–65535，必填）、`db`（SQLite 文件路径，必填）、`packages-dir`（可选，不存在则创建） | `url`；打开数据库并启动 HTTP 服务，直到被停止 | admin |
+| `serve` | `port`（0–65535，必填；0 取空闲端口）、`db`（SQLite 文件路径，必填）、`packages-dir`（可选，不存在则创建） | `url`；打开数据库并启动 HTTP 服务，直到被停止 | admin |
 
 ## 错误码
 
