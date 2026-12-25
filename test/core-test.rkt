@@ -105,7 +105,8 @@
 (check-equal? (hash-ref table 'roles) '("read" "operator" "admin"))
 (check-equal? (map (lambda (o) (hash-ref o 'name)) (hash-ref table 'operations))
               (quote ("version" "serve" "vehicle-list" "vehicle-show" "vehicle-create"
-                        "group-list" "group-show" "group-create")))
+                        "group-list" "group-show" "group-create"
+                        "package-list" "package-show" "package-register")))
 
 (eprintf "stage: tmp")
 ;; serve: the database is created with the current schema, the packages
@@ -156,5 +157,5 @@
 
 ;; Opening the same database again finds the schema version written before.
 (define store (open-store db-path))
-(check-equal? (store-schema-version store) 2)
+(check-equal? (store-schema-version store) 3)
 (store-close store)

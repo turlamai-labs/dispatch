@@ -10,7 +10,7 @@
 ## 写
 
 - 新能力先进操作表（领域模块如 `dispatch/fleet.rkt` 定义操作，`dispatch/table.rkt` 放表的结构与校验，`dispatch/core.rkt` 汇总），再补适配层（REST、Web、CLI）；不在适配层写逻辑。
-- 新增一个操作必须同时补：操作表表项与错误码、领域模块的表级测试（`test/<模块>-test.rkt`，`test/core-test.rkt` 核对本文档与代码一致）、本文档的操作表。数据库经 `current-store` 参数传给操作：`serve` 在运行期间设置，CLI 在一条命令内设置。
+- 新增一个操作必须同时补：操作表表项与错误码、领域模块的表级测试（`test/<模块>-test.rkt`，`test/core-test.rkt` 核对本文档与代码一致）、本文档的操作表。数据库经 `current-store` 参数传给操作，软件包目录经 `current-packages-dir` 参数：`serve` 在运行期间设置，CLI 在一条命令内设置。
 - 修改车端契约（`docs/contract.md`）时同时改 `powertrain` 对应模块的 issue，并在两仓的 CHANGELOG 登记版本对应关系。
 - 数据库里只有合成数据；测试只写临时目录。
 
@@ -26,10 +26,13 @@
 | `group-list` | — | `groups`：每个分组的 `name`、`model`、`hardware`、`region`、`created`、`vehicles` | read |
 | `group-show` | `name`（必填） | 同上一条分组 | read |
 | `group-create` | `name`（必填）、`model`、`hardware`、`region`（必填）、`vehicles`（必填，已登记的 `vehicle-id` 数组，重复项去重） | `name`；分组重名报 `conflict`，成员未登记报 `not-found` | operator |
+| `package-list` | — | `packages`：每个包的 `software-id`、`version`、`compatible-hardware`、`registered` | read |
+| `package-show` | `software-id`、`version`（必填） | 同上，另加 `components`：清单里各分区的 `ecu`、`slot`、`address`（有则给出）、`image`、`size`、`sha256` | read |
+| `package-register` | `directory`（必填，`machining` 产出的目录：`manifest.json` 和镜像）、`public-key`（可选，Ed25519 公钥 64 个十六进制字符，缺省用该 `software-id` 已记录的公钥） | `software-id`、`version`；验签或哈希不符报 `rejected`，首次登记不带公钥报 `not-ready`，同一软件换公钥或重复登记报 `conflict`，缺镜像报 `not-found` | operator |
 
 ## 错误码
 
-每个操作都可能返回：`unknown-operation`（没有这个名字）、`permission-denied`（角色不够）、`invalid-argument`（输入字段缺失、类型不符或不是该操作的输入）、`not-ready`（没有打开数据库）、`not-found`（没有这个键的记录）、`conflict`（同一个键的记录已存在）、`internal`（操作执行失败）。CLI 把错误码和说明打印到 stderr，退出码 1；用法错误退出码 2。
+每个操作都可能返回：`unknown-operation`（没有这个名字）、`permission-denied`（角色不够）、`invalid-argument`（输入字段缺失、类型不符或不是该操作的输入）、`not-ready`（没有打开数据库，或没有设置软件包目录或公钥）、`not-found`（没有这个键的记录）、`conflict`（同一个键的记录已存在）、`rejected`（软件包的签名或镜像哈希不成立）、`internal`（操作执行失败）。CLI 把错误码和说明打印到 stderr，退出码 1；用法错误退出码 2。
 
 ## 角色
 

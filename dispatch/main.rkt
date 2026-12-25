@@ -13,6 +13,10 @@
 ;   dispatch group show --db <file> <name>
 ;   dispatch group create --name <n> --model <m> --hardware <h> --region <r>
 ;                          --vehicle <id> ... --db <file>
+;   dispatch package list --db <file>
+;   dispatch package show --db <file> <software-id> <version>
+;   dispatch package register --db <file> --packages-dir <dir> [--public-key <hex>]
+;                          <directory>
 ;
 ; Every command runs one operation of dispatch/core.rkt and prints its result
 ; as JSON. The exit code is 0 on success, 1 when the operation fails and 2 on
@@ -26,6 +30,7 @@
          racket/list
          racket/match
          "core.rkt"
+         "software.rkt"
          "store.rkt")
 
 (provide main)
@@ -103,7 +108,34 @@
    [("--vehicle") v "Member of the group, repeatable" (hash-update! input 'vehicles (lambda (l) (append l (list v))) '())])
   input)
 
+(define (package-list-input)
+  (define input (make-hash))
+  (command-line #:program "dispatch package list" #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)])
+  input)
+
+(define (package-show-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch package show"
+   #:once-each [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)]
+   #:args (software-id version)
+   (hash-set! input 'software-id software-id)
+   (hash-set! input 'version version))
+  input)
+
+(define (package-register-input)
+  (define input (make-hash))
+  (command-line
+   #:program "dispatch package register"
+   #:once-each
+   [("-d" "--db") d "Path of the SQLite file" (hash-set! input (quote db) d)]
+   [("--packages-dir") d "Directory the verified package is stored under" (hash-set! input 'packages-dir d)]
+   [("--public-key") k "Ed25519 public key as 64 hex digits (default: the key recorded for the software id)" (hash-set! input 'public-key k)]
+   #:args (directory) (hash-set! input 'directory directory))
+  input)
+
 ;; The commands with storage: the two words that select the command, their
+;; operation and the parser of the arguments.
 ;; operation and the parser of the arguments.
 (define commands
   (hash '("vehicle" "list") (cons 'vehicle-list vehicle-list-input)
@@ -111,21 +143,25 @@
         '("vehicle" "create") (cons 'vehicle-create vehicle-create-input)
         '("group" "list") (cons 'group-list group-list-input)
         '("group" "show") (cons 'group-show group-show-input)
-        '("group" "create") (cons 'group-create group-create-input)))
+        '("group" "create") (cons 'group-create group-create-input)
+        '("package" "list") (cons 'package-list package-list-input)
+        '("package" "show") (cons 'package-show package-show-input)
+        '("package" "register") (cons 'package-register package-register-input)))
 
 ;; Opens the database named in `input`, runs the operation with the database
-;; bound and closes the database again. The `db` input is not part of the
-;; operation's input.
+;; bound and closes the database again. The `db` and `packages-dir` inputs
+;; are not part of the operation's input.
 (define (run-with-db operation input)
   (define db (hash-ref input 'db #f))
   (unless db
     (raise-user-error "~a: --db is required" operation))
   (define store (open-store db))
-  (define clean (for/hash ([(k v) (in-hash input)] #:unless (eq? k 'db)) (values k v)))
+  (define clean (for/hash ([(k v) (in-hash input)] #:unless (memq k '(db packages-dir))) (values k v)))
   (dynamic-wind
     void
     (lambda ()
-      (parameterize ([current-store store])
+      (parameterize ([current-store store]
+                     [current-packages-dir (hash-ref input 'packages-dir #f)])
         (call operation clean #:role 'admin)))
     (lambda () (store-close store))))
 
@@ -138,7 +174,7 @@
     0))
 
 ;; The usage line printed on a usage error.
-(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ...]")
+(define usage "usage: dispatch [--help | version | serve | vehicle ... | group ... | package ...]")
 
 ;; Entry point. `argv` defaults to the command line of the process.
 (define (main . argv)
