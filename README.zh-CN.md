@@ -25,8 +25,8 @@
 | --- | --- |
 | `dispatch/` | 操作表、领域模块（`fleet.rkt`、`software.rkt`、`channel.rkt`、`ota.rkt`、`rdiag.rkt`、`ed25519.rkt`）、存储、HTTP 适配 |
 | `dispatch/simulator.rkt` | 车端模拟器，集成测试和 `dispatch simulate` 使用 |
-| `dispatch/web/` | Web 控制台页面 |
-| `dispatch/api/` | REST API（JSON），与操作表同源 |
+| `dispatch/web.rkt` | HTTP 适配层：REST API、健康检查、镜像下载 |
+| `dispatch/console.rkt` | Web 控制台：基于同一张操作表的服务端渲染页面 |
 | `test/` | 单元测试和集成测试 |
 | `docs/` | 架构、与车端的契约、路线、agent 约定 |
 
@@ -57,6 +57,8 @@ curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/operations/vehic
 ```
 
 `serve` 的第一行输出是服务地址和车端通道端口；`GET /healthz` 返回后端版本与契约版本。同一个服务同时提供 agent 用的 REST API：`GET /operations` 以 JSON 返回操作表，`POST /operations/<name>` 以 JSON 正文为输入、以令牌的角色运行一个操作，出错时按错误码返回 HTTP 状态和 `{"error", "message"}`。`token create` 只打印一次令牌（`dpt_` 加 64 个十六进制字符，库里只存 SHA-256），`token list` 列出名字、角色和最近使用，`token revoke` 立即作废。没有 `--signing-key` 时指令只排队不下发；给了 `--tls-cert`、`--tls-key`、`--tls-ca` 时通道要求车端设备证书。`simulate` 以一辆车的身份连上后端，打印收到的指令。远程诊断会话为一台车向一位工程师开放 SOVD 服务：`diag request create` 发一条请求，状态变 `answered` 后用 `diag request show` 读记录的回答。活动按批次把兼容硬件的车逐一指派：`campaign advance` 在当前批次全部安装完成后放出下一批，`campaign show` 列出批次和每辆车的进度，`campaign rollback` 让已安装的车回退。车端从同一服务的 `GET /packages/<software-id>/<version>/<image>` 下载镜像（`--download-base` 可改基址）。
+
+工程师用同一服务的 `/console` Web 控制台：登录页粘贴一个 API 令牌，令牌保存在仅限 `/console` 的 HttpOnly cookie 里；车辆、分组、软件包、活动（批次进度与单车时间线）、诊断会话、令牌（仅管理员）等列表、详情和表单页面都调用与 REST API 相同的操作，每个表单带 CSRF 字段，失败时返回同样的 HTTP 状态码。没有前端构建步骤，页面全部在服务端渲染。
 
 ## 相关仓库
 
