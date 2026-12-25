@@ -34,7 +34,7 @@
 
 ;; Schema version written by this release. Bump it with every schema change
 ;; and add the matching step to `schema-steps`.
-(define current-schema-version 4)
+(define current-schema-version 5)
 
 ;; Step 1: the metadata table and the audit trail.
 (define (schema-step-1 conn)
@@ -149,9 +149,61 @@
   (query-exec conn
     "CREATE INDEX event_vehicle ON event (vehicle_id, received)")
   (query-exec conn "ALTER TABLE vehicle ADD COLUMN last_sequence INTEGER NOT NULL DEFAULT 0"))
+;; Step 5: the OTA campaigns. A campaign releases one package through
+;; ordered batches; an assignment is one vehicle of one campaign, from
+;; the download to the installed (or rolled back) software. `previous`
+;; is the software the vehicle reported before the download, kept for
+;; the rollback. The state of an assignment follows the events of the
+;; vehicle: pending, downloading, downloaded, installing,
+;; pending-confirm (installed, waiting for the confirmation after a
+;; reboot), installed, rolling-back, rolled-back, failed, aborted.
+(define (schema-step-5 conn)
+  ;; The signature of the manifest is kept with the package so that a
+  ;; download can be queued without the package directory.
+  (query-exec conn "ALTER TABLE package ADD COLUMN signature TEXT")
+  (query-exec conn
+    "CREATE TABLE campaign (
+       campaign_id TEXT PRIMARY KEY,
+       name TEXT NOT NULL UNIQUE,
+       software_id TEXT NOT NULL,
+       version TEXT NOT NULL,
+       state TEXT NOT NULL,
+       created TEXT NOT NULL,
+       started TEXT,
+       finished TEXT,
+       detail TEXT)")
+  (query-exec conn
+    "CREATE TABLE batch (
+       batch_id TEXT PRIMARY KEY,
+       campaign_id TEXT NOT NULL REFERENCES campaign(campaign_id) ON DELETE CASCADE,
+       position INTEGER NOT NULL,
+       name TEXT NOT NULL,
+       ratio INTEGER NOT NULL,
+       state TEXT NOT NULL,
+       released TEXT,
+       UNIQUE (campaign_id, position))")
+  (query-exec conn
+    "CREATE TABLE assignment (
+       assignment_id TEXT PRIMARY KEY,
+       campaign_id TEXT NOT NULL REFERENCES campaign(campaign_id) ON DELETE CASCADE,
+       batch_id TEXT NOT NULL REFERENCES batch(batch_id) ON DELETE CASCADE,
+       vehicle_id TEXT NOT NULL REFERENCES vehicle(vehicle_id) ON DELETE CASCADE,
+       state TEXT NOT NULL,
+       previous TEXT,
+       received_bytes INTEGER,
+       total_bytes INTEGER,
+       result TEXT,
+       detail TEXT,
+       created TEXT NOT NULL,
+       updated TEXT NOT NULL,
+       UNIQUE (campaign_id, vehicle_id))")
+  (query-exec conn
+    "CREATE INDEX assignment_campaign ON assignment (campaign_id, state)")
+  (query-exec conn
+    "CREATE INDEX assignment_vehicle ON assignment (vehicle_id, state)"))
 
 ;; The schema steps in order; step n brings the schema from version n-1 to n.
-(define schema-steps (vector schema-step-1 schema-step-2 schema-step-3 schema-step-4))
+(define schema-steps (vector schema-step-1 schema-step-2 schema-step-3 schema-step-4 schema-step-5))
 
 ;; Runs the schema steps from `from` (exclusive) to `to` (inclusive).
 (define (apply-steps conn from to)
