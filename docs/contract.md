@@ -8,6 +8,15 @@
 - 连接建立后车端发送 `hello`：车辆标识、契约版本、当前软件版本清单。后端回 `welcome`：后端版本、心跳周期、待处理指令数。
 - 指令和事件都是 JSON 文本，格式见下。每条消息带 `id`（UUID）和 `timestamp`（UTC，ISO 8601）。
 
+
+消息格式（契约版本 1）：
+
+- 传输分帧是换行分隔的 JSON（NDJSON）：每条消息是一个 JSON 对象加一个 `\n`，车端按行解析，超过 1 KiB 的行丢弃并计数。
+- 每条消息都带 `id`（16 字节随机数的十六进制，32 个字符）和 `timestamp`（UTC，ISO 8601，毫秒，如 `2026-12-25T08:00:00.123Z`）。
+- `hello` 的 payload：`vehicle-id`、`contract-version`（整数，当前 1）、`software`（数组，与 `software-report` 的 `software` 相同）。`welcome` 的 payload：`backend`（后端版本）、`heartbeat`（毫秒，覆盖车端的 ack 超时与重发周期）、`pending`（待下发指令数）。
+- 指令的 payload 之外还有 `sequence`（整数，每条通道严格递增，车端拒绝不大于已接受最大值的指令）和 `signature`（后端私钥的签名，Base64 或十六进制文本）。**签名对象是去掉 `signature` 成员后的整条消息原文**（包括前后的逗号处理：删掉 `,"signature":"…"` 或 `"signature":"…",`），车端把这段原文交给验签回调。
+- `ack` 的 payload 为空，`id` 与被确认的事件相同；车端在 `heartbeat` 内未收到 ack 就重发，重发次数达到配置上限后丢弃该事件并按超时处理。
+
 ## 2. 指令（后端 → 车端）
 
 | 指令 | 字段 | 车端动作 | 结果事件 |
