@@ -1,6 +1,6 @@
 # Dispatch agent contract
 
-私有仓库。车端软件的后端：车辆与软件登记、OTA 活动编排、远程诊断会话、软件包分发、Web 控制台和给 agent 的 REST API。Racket 实现。版权人 Ren Ji (ren.ji)。
+公开仓库，Apache-2.0 许可。车端软件的后端：车辆与软件登记、OTA 活动编排、远程诊断会话、软件包分发、Web 控制台和给 agent 的 REST API。Racket 实现。版权人 Ren Ji (ren.ji)。
 
 ## 必读真源
 

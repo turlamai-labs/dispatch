@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 许可改为 Apache-2.0：`LICENSE` 为许可全文，`info.rkt` 声明许可，README 的许可说明同步修改。
+
 ### Added
 
 - REST API 与令牌：`dispatch/web.rkt` 把 HTTP 请求映射到操作表——`GET /operations` 公开返回整张表（不含 `serve`），`POST /operations/<name>` 以 JSON 正文为输入、以 `Authorization: Bearer` 令牌的角色运行一个操作；错误码映射 HTTP 状态（`invalid-argument` 400、`unauthorized` 401、`permission-denied` 403、`unknown-operation`/`not-found` 404、`conflict` 409、`rejected` 422、`not-ready` 503、其余 500），方法不对返回 405。`dispatch/token.rkt`：令牌为 `dpt_` 加 64 个十六进制字符，只在创建时返回，库里只存 SHA-256；操作 `token-create`（同名未撤销报 `conflict`，已撤销则替换）、`token-list`（不含令牌与哈希）、`token-revoke`（不存在或已撤销报 `not-found`）。新增错误码 `unauthorized`；`dispatch-error` 结构带 `code` 与 `message`。`with-transaction` 与 `require-store` 收拢到 `store.rkt`（事务内返回单值）。schema 版本 7（`api_token` 表）。CLI `token create/list/revoke`。Closes #8
