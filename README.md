@@ -29,10 +29,10 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 
 ## Build and test
 
-Requirements: Racket 9 or later with the `db-lib`, `web-server-lib` and `json` packages.
+Requirements: Racket 9 or later with the `db-lib` and `web-server-lib` packages.
 
 ```bash
-raco pkg install --auto db-lib web-server-lib json
+raco pkg install --auto db-lib web-server-lib
 raco test dispatch/ test/
 racket dispatch.rkt --help
 racket dispatch.rkt serve --port 8080 --db state/dispatch.db --packages-dir state/packages

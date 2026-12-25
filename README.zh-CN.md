@@ -30,10 +30,10 @@
 
 ## 编译与测试
 
-需要：Racket 9 或更高，以及 `db-lib`、`web-server-lib`、`json` 包。
+需要：Racket 9 或更高，以及 `db-lib`和 `web-server-lib` 包。
 
 ```bash
-raco pkg install --auto db-lib web-server-lib json
+raco pkg install --auto db-lib web-server-lib
 raco test dispatch/ test/
 racket dispatch.rkt --help
 racket dispatch.rkt serve --port 8080 --db state/dispatch.db --packages-dir state/packages
