@@ -38,10 +38,10 @@
     (map string-trim (string-split line "|"))))
 
 (define (documented-name row)
-  (string-trim (second row) "`"))
+  (string-trim (first row) "`"))
 
 (define (documented-role row)
-  (list-ref row (- (length row) 2)))
+  (last row))
 
 ;; The documented table lists exactly the operations of the code, with the
 ;; same roles and the same input fields.
