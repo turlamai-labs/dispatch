@@ -60,9 +60,6 @@
   (for ([code (in-list '("unknown-operation" "permission-denied" "invalid-argument" "internal"))])
     (check-true (member code errors))))
 
-(eprintf "stage: version")
-(define v (call "version" (hash) #:role (quote read)))
-(check-equal? (hash-ref v (quote version)) dispatch-version)
 (eprintf "stage: roles")
 ;; Roles are ordered; an unknown role satisfies nothing.
 (check-true (role>=? 'admin 'read))
@@ -70,6 +67,7 @@
 (check-false (role>=? 'read 'admin))
 (check-false (role>=? 'nobody 'read))
 
+(eprintf "stage: version")
 ;; version: the numbers of version.rkt, open to the weakest role.
 (define v (call "version" (hash) #:role 'read))
 (check-equal? (hash-ref v 'version) dispatch-version)
