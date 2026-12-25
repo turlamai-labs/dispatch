@@ -4,7 +4,7 @@ Private, proprietary backend for the vehicle software written by Ren Ji: it regi
 
 It is the counterpart of the vehicle-side stacks: `powertrain` (SoC, with the `Ota`, `Connectivity` and `Sovd` modules) and `chassis` (MCU, flashed through `powertrain`'s `Ucm`). Packages are built and signed by `machining`; this backend only stores, verifies and distributes them.
 
-**Status: stage 0 done (operation table, CLI and CI); stage 1 in progress.** Nothing here is production ready yet. See `docs/roadmap.md`.
+**Status: stage 1 in progress (operation table, CLI, CI and the fleet are done).** Nothing here is production ready yet. See `docs/roadmap.md`.
 
 This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No licence is granted by access to this repository; see `LICENSE.txt`.
 
@@ -22,7 +22,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 
 | Path | Content |
 | --- | --- |
-| `dispatch/` | Operation table, domain logic, storage, HTTP adapters |
+| `dispatch/` | Operation table, domain modules (`fleet.rkt`), storage, HTTP adapters |
 | `dispatch/web/` | Web console pages |
 | `test/` | Unit and integration tests |
 | `docs/` | Architecture, contracts with the vehicle, roadmap, agent rules |
