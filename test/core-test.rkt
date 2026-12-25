@@ -43,6 +43,11 @@
 (define (documented-role row)
   (last row))
 
+(eprintf "stage: root")
+(define root-dir (root))
+(eprintf "stage: rows")
+(define rows (documented-rows))
+(eprintf "stage: names ~a" (map documented-name rows))
 ;; The documented table lists exactly the operations of the code, with the
 ;; same roles and the same input fields.
 (check-equal? (map documented-name (documented-rows))
