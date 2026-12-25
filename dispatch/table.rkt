@@ -30,6 +30,7 @@
          validate
          call
          current-role
+         (struct-out dispatch-error)
          fail)
 
 ;; One input field: name, whether it is required, the predicate it must
@@ -59,13 +60,19 @@
     (not-found . "no record has this key")
     (conflict . "a record with the same key already exists")
     (rejected . "the signature or a hash of a package does not verify")
+    (unauthorized . "no token, or a token that is unknown or revoked")
     (internal . "the operation failed")))
+
+;; A failure of an operation: the error code and the text after the colon.
+(struct dispatch-error exn:fail (code message) #:transparent)
 
 ;; Raises a failure whose message starts with `code`, followed by a colon.
 ;; Adapters turn the code into an HTTP status or an exit code.
 (define (fail code fmt . args)
-  (raise (make-exn:fail (format "~a: ~a" code (apply format fmt args))
-                        (current-continuation-marks))))
+  (raise (dispatch-error (format "~a: ~a" code (apply format fmt args))
+                         (current-continuation-marks)
+                         code
+                         (apply format fmt args))))
 
 ;; JSON description of one input field.
 (define (field->jsexpr f)

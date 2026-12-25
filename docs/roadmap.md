@@ -26,6 +26,7 @@
 1. `rdiag`：会话、权限（谁能对哪组车、哪些资源只读）、审计记录。（已完成：`dispatch/rdiag.rkt`，操作 `diag-session-create/list/show/close`、`diag-request-create/show`，schema 版本 6，CLI `diag` 命令；`read-write` 会话需要 admin，资源按路径前缀授权，`read-only` 会话只发 GET。）
 2. SOVD 请求代理与记录；和 `powertrain` 的 `Sovd` 在开发机上对通。（请求代理与记录已完成：`sovd-request` 指令、`sovd-response` 事件，请求状态 `queued → sent → answered`/`failed`；车端对接在 `powertrain` #57。）
 3. Web 控制台：会话页面（请求、响应、历史）。
+4. REST API：每个操作以 JSON 走 HTTP，令牌认证，agent 在 `/operations` 读表。（已完成：`dispatch/web.rkt` 的 `GET /operations`、`POST /operations/<name>`，错误码映射 HTTP 状态；`dispatch/token.rkt`，操作 `token-create/list/revoke`，schema 版本 7，CLI `token` 命令。Closes #8）
 
 ## 阶段 4：量产打磨
 

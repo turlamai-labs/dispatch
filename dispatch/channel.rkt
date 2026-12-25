@@ -111,19 +111,6 @@
        (regexp-match? #px"^[0-9a-fA-F]{64}$" v)))
 
 ;; ------------------------------------------------------------ access
-(define (require-store)
-  (define s (current-store))
-  (unless s
-    (fail 'not-ready "no database is open"))
-  s)
-
-(define (with-transaction body)
-  (define conn (store-connection (require-store)))
-  (start-transaction conn)
-  (with-handlers ([exn? (lambda (e) (rollback-transaction conn) (raise e))])
-    (define result (body conn))
-    (commit-transaction conn)
-    result))
 
 (define (present? v)
   (and v (not (sql-null? v))))
