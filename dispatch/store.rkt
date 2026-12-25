@@ -17,16 +17,37 @@
          racket/contract
          racket/file
          racket/format
-         racket/path)
+         racket/path
+         "table.rkt")
 
 (provide (struct-out store)
          current-store
          open-store
          store-close
-         store-schema-version)
+         store-schema-version
+         require-store
 
+         with-transaction)
 ;; The database connection of a running backend.
 (struct store (connection) #:transparent)
+
+;; The open store; not-ready when none is open.
+(define (require-store)
+  (define s (current-store))
+  (unless s
+    (fail 'not-ready "no database is open"))
+  s)
+
+;; Runs `body` with the connection inside one transaction of the store; a
+;; failure of `body` rolls the transaction back before it is raised again.
+;; The body returns one value.
+(define (with-transaction body)
+  (define conn (store-connection (require-store)))
+  (start-transaction conn)
+  (with-handlers ([exn? (lambda (e) (rollback-transaction conn) (raise e))])
+    (define result (body conn))
+    (commit-transaction conn)
+    result))
 
 ;; The store the operations of the current use case work on, #f when none
 ;; is open.
@@ -34,7 +55,8 @@
 
 ;; Schema version written by this release. Bump it with every schema change
 ;; and add the matching step to `schema-steps`.
-(define current-schema-version 6)
+;; The current schema version.
+(define current-schema-version 7)
 
 ;; Step 1: the metadata table and the audit trail.
 (define (schema-step-1 conn)
@@ -235,9 +257,20 @@
   (query-exec conn
     "CREATE INDEX diag_request_session ON diag_request (session_id, created)"))
 
+;; Schema step 7: the API tokens. Only the SHA-256 of a token is stored.
+(define (schema-step-7 conn)
+  (query-exec conn
+    "CREATE TABLE api_token (
+       token_hash TEXT PRIMARY KEY,
+       name TEXT NOT NULL UNIQUE,
+       role TEXT NOT NULL,
+       created TEXT NOT NULL,
+       last_used TEXT,
+       revoked TEXT)"))
 
 ;; The schema steps in order; step n brings the schema from version n-1 to n.
-(define schema-steps (vector schema-step-1 schema-step-2 schema-step-3 schema-step-4 schema-step-5 schema-step-6))
+  (define schema-steps
+    (vector schema-step-1 schema-step-2 schema-step-3 schema-step-4 schema-step-5 schema-step-6 schema-step-7))
 
 ;; Runs the schema steps from `from` (exclusive) to `to` (inclusive).
 (define (apply-steps conn from to)

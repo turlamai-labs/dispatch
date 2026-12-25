@@ -51,9 +51,12 @@ racket dispatch.rkt campaign create --db state/dispatch.db --name radar-231 \
 racket dispatch.rkt campaign start --db state/dispatch.db <campaign-id>
 racket dispatch.rkt diag session create --db state/dispatch.db --vehicle vehicle-1 --engineer ren.ji --resource /vehicle/apps/radar
 racket dispatch.rkt diag request create --db state/dispatch.db --session <session-id> /vehicle/apps/radar/faults
+racket dispatch.rkt token create --db state/dispatch.db --role operator agent-ci   # 令牌只打印这一次
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/operations | jq '.operations[].name'
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/operations/vehicle-list
 ```
 
-`serve` 的第一行输出是服务地址和车端通道端口；`GET /healthz` 返回后端版本与契约版本。没有 `--signing-key` 时指令只排队不下发；给了 `--tls-cert`、`--tls-key`、`--tls-ca` 时通道要求车端设备证书。`simulate` 以一辆车的身份连上后端，打印收到的指令。远程诊断会话为一台车向一位工程师开放 SOVD 服务：`diag request create` 发一条请求，状态变 `answered` 后用 `diag request show` 读记录的回答。活动按批次把兼容硬件的车逐一指派：`campaign advance` 在当前批次全部安装完成后放出下一批，`campaign show` 列出批次和每辆车的进度，`campaign rollback` 让已安装的车回退。车端从同一服务的 `GET /packages/<software-id>/<version>/<image>` 下载镜像（`--download-base` 可改基址）。
+`serve` 的第一行输出是服务地址和车端通道端口；`GET /healthz` 返回后端版本与契约版本。同一个服务同时提供 agent 用的 REST API：`GET /operations` 以 JSON 返回操作表，`POST /operations/<name>` 以 JSON 正文为输入、以令牌的角色运行一个操作，出错时按错误码返回 HTTP 状态和 `{"error", "message"}`。`token create` 只打印一次令牌（`dpt_` 加 64 个十六进制字符，库里只存 SHA-256），`token list` 列出名字、角色和最近使用，`token revoke` 立即作废。没有 `--signing-key` 时指令只排队不下发；给了 `--tls-cert`、`--tls-key`、`--tls-ca` 时通道要求车端设备证书。`simulate` 以一辆车的身份连上后端，打印收到的指令。远程诊断会话为一台车向一位工程师开放 SOVD 服务：`diag request create` 发一条请求，状态变 `answered` 后用 `diag request show` 读记录的回答。活动按批次把兼容硬件的车逐一指派：`campaign advance` 在当前批次全部安装完成后放出下一批，`campaign show` 列出批次和每辆车的进度，`campaign rollback` 让已安装的车回退。车端从同一服务的 `GET /packages/<software-id>/<version>/<image>` 下载镜像（`--download-base` 可改基址）。
 
 ## 相关仓库
 

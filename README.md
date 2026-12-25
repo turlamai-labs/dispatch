@@ -23,7 +23,7 @@ This is proprietary software. All rights are reserved by Ren Ji (ren.ji). No lic
 
 | Path | Content |
 | --- | --- |
-| `dispatch/` | Operation table, domain modules (`fleet.rkt`, `software.rkt`, `channel.rkt`, `ota.rkt`, `rdiag.rkt`, `ed25519.rkt`), storage, HTTP adapters |
+| `dispatch/` | Operation table, domain modules (`fleet.rkt`, `software.rkt`, `channel.rkt`, `ota.rkt`, `rdiag.rkt`, `token.rkt`, `ed25519.rkt`), storage, HTTP adapters |
 | `dispatch/simulator.rkt` | A simulated vehicle used by the integration tests and by `dispatch simulate` |
 | `dispatch/web/` | Web console pages |
 | `test/` | Unit and integration tests |
@@ -50,9 +50,12 @@ racket dispatch.rkt campaign create --db state/dispatch.db --name radar-231 \
 racket dispatch.rkt campaign start --db state/dispatch.db <campaign-id>
 racket dispatch.rkt diag session create --db state/dispatch.db --vehicle vehicle-1 --engineer ren.ji --resource /vehicle/apps/radar
 racket dispatch.rkt diag request create --db state/dispatch.db --session <session-id> /vehicle/apps/radar/faults
+racket dispatch.rkt token create --db state/dispatch.db --role operator agent-ci   # prints the token once
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/operations | jq '.operations[].name'
+curl -s -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8080/operations/vehicle-list
 ```
 
-`serve` prints the URL of the server and the port of the vehicle channel as its first line; `GET /healthz` answers the backend and contract versions. A diagnostic session opens the SOVD service of one vehicle for one engineer: `diag request create` sends one request and `diag request show` reads the recorded answer once its state is `answered`. Without `--signing-key` commands stay queued; with `--tls-cert`, `--tls-key` and `--tls-ca` the channel requires device certificates. `simulate` connects as a vehicle and prints the commands it receives. A diagnostic session opens the SOVD service of one vehicle for one engineer; `diag request create` sends one request and `diag request show` reads the recorded answer once the state is `answered`. A campaign assigns the vehicles of the compatible hardware batch by batch; `campaign advance` releases the next batch once the current one is installed everywhere, `campaign show` lists the batches and the per-vehicle progress, and `campaign rollback` reverts the installed vehicles. Vehicles download the images from `GET /packages/<software-id>/<version>/<image>` of the same server (`--download-base` overrides the base URL).
+`serve` prints the URL of the server and the port of the vehicle channel as its first line; `GET /healthz` answers the backend and contract versions. The same server serves the REST API for agents: `GET /operations` returns the operation table as JSON, `POST /operations/<name>` runs one operation with the JSON body as its input and the role of the bearer token; errors answer with the matching HTTP status and `{"error", "message"}`. `token create` prints a token once (`dpt_` and 64 hex digits; only its SHA-256 is stored), `token list` shows names, roles and the last use, `token revoke` invalidates a token at once. A diagnostic session opens the SOVD service of one vehicle for one engineer: `diag request create` sends one request and `diag request show` reads the recorded answer once its state is `answered`. Without `--signing-key` commands stay queued; with `--tls-cert`, `--tls-key` and `--tls-ca` the channel requires device certificates. `simulate` connects as a vehicle and prints the commands it receives. A campaign assigns the vehicles of the compatible hardware batch by batch; `campaign advance` releases the next batch once the current one is installed everywhere, `campaign show` lists the batches and the per-vehicle progress, and `campaign rollback` reverts the installed vehicles. Vehicles download the images from `GET /packages/<software-id>/<version>/<image>` of the same server (`--download-base` overrides the base URL).
 
 ## Related repositories
 

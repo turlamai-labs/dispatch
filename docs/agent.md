@@ -52,11 +52,24 @@
 | `diag-session-close` | `session-id`（必填） | `session-id`、`state`（`closed`）；会话立即结束，排队中的请求置 `failed`、未下发的指令置 `cancelled`，并向车端排 `close-session`；非 `opening`/`open` 报 `conflict` | operator |
 | `diag-request-create` | `session-id`（必填，`open` 的会话）、`method`（必填，GET、POST、PUT、PATCH、DELETE）、`path`（必填，绝对路径，可带查询串，至多 256 字符）、`body`（可选，至多 4 KiB 的文本） | `request-id`、`state`（`queued`，下发后 `sent`，车端回答后 `answered` 或 `failed`）；`path` 不在会话资源内，或 `read-only` 会话发非 GET 请求报 `permission-denied` | operator |
 | `diag-request-show` | `request-id`（必填） | `request`：一条请求，字段同 `diag-session-show` 的 `requests` | read |
+| `token-create` | `name`（必填，1–64 字符，唯一）、`role`（必填，`read`、`operator`、`admin`） | `name`、`role`、`token`（`dpt_` 加 64 个十六进制字符，只返回这一次，库里只存 SHA-256）、`created`；同名令牌未撤销报 `conflict`，已撤销则被新令牌替换 | admin |
+| `token-list` | — | `tokens`：每条含 `name`、`role`、`created`、`last-used`（用过则有）、`revoked`（撤销后有）；不含令牌与哈希 | admin |
+| `token-revoke` | `name`（必填） | `name`、`revoked`；立即失效并保留记录；不存在或已撤销报 `not-found` | admin |
 
 ## 错误码
 
-每个操作都可能返回：`unknown-operation`（没有这个名字）、`permission-denied`（角色不够）、`invalid-argument`（输入字段缺失、类型不符或不是该操作的输入）、`not-ready`（没有打开数据库，或没有设置软件包目录或公钥）、`not-found`（没有这个键的记录）、`conflict`（同一个键的记录已存在）、`rejected`（软件包的签名或镜像哈希不成立）、`internal`（操作执行失败）。CLI 把错误码和说明打印到 stderr，退出码 1；用法错误退出码 2。
+每个操作都可能返回：`unknown-operation`（没有这个名字）、`permission-denied`（角色不够）、`invalid-argument`（输入字段缺失、类型不符或不是该操作的输入）、`not-ready`（没有打开数据库，或没有设置软件包目录或公钥）、`not-found`（没有这个键的记录）、`conflict`（同一个键的记录已存在）、`rejected`（软件包的签名或镜像哈希不成立）、`unauthorized`（REST 请求没有令牌，或令牌未知、已撤销）、`internal`（操作执行失败）。CLI 把错误码和说明打印到 stderr，退出码 1；用法错误退出码 2。REST 把错误码映射为 HTTP 状态：`invalid-argument` 400、`unauthorized` 401、`permission-denied` 403、`unknown-operation` 与 `not-found` 404、`conflict` 409、`rejected` 422、`not-ready` 503、其余 500，正文为 `{"error": 代码, "message": 说明}`。
 
+
+## REST API
+
+`serve` 运行期间，HTTP 端口同时提供 REST API，与 CLI 共用同一张操作表：
+
+- `GET /operations`：公开，返回整张操作表的 JSON（同 `--help`），其中不含 `serve`。
+- `POST /operations/<name>`：正文是操作的输入 JSON（无输入可为空），`Authorization: Bearer <token>` 携带令牌，令牌的角色即本次调用的角色。成功返回 200 与操作的输出 JSON；失败按错误码返回状态码与 `{"error", "message"}`；路径存在但方法不对返回 405。
+- `GET /healthz`、`GET /packages/...`：健康检查与镜像下载，不需要令牌。
+
+令牌由 `token create` 创建（CLI 或 REST 都要求 `admin`），只显示一次；用 `token revoke` 撤销后立即失效。agent 接入时先用 CLI 建令牌，之后只走 REST。
 ## 角色
 
 从弱到强：`read`、`operator`、`admin`。操作表里的权限是运行该操作所需的最弱角色；REST API 按调用者的身份映射到角色，CLI 以 `admin` 运行。
