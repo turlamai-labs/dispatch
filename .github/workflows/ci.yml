@@ -17,6 +17,6 @@ jobs:
         with:
           version: 'stable'
       - name: Unit tests
-        run: raco test dispatch/ test/
+        run: timeout 180 raco test dispatch/ test/
       - name: Command line
         run: racket dispatch.rkt version
