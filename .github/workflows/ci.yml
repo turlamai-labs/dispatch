@@ -10,12 +10,9 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, x64]
     steps:
       - uses: actions/checkout@v4
-      - uses: Bogdanp/setup-racket@v1.16
-        with:
-          version: 'stable'
       - name: Unit tests
         run: timeout 180 raco test dispatch/ test/
       - name: Command line
